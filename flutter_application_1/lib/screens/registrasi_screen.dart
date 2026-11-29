@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
+import '../services/validasi_akun.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/form_akun.dart';
 import '../widgets/markir_widgets.dart';
+import 'login_screen.dart';
 
 class RegistrasiScreen extends StatefulWidget {
   const RegistrasiScreen({super.key});
@@ -20,14 +23,17 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
   final _formDaftar = GlobalKey<FormState>();
   final _formKode = GlobalKey<FormState>();
 
-  final _nama = TextEditingController();
+  final _namaDepan = TextEditingController();
+  final _namaBelakang = TextEditingController();
+  final _alamat = TextEditingController();
   final _email = TextEditingController();
   final _telp = TextEditingController();
   final _password = TextEditingController();
   final _konfirmasi = TextEditingController();
   final _kode = TextEditingController();
 
-  bool _sembunyi = true;
+  String? _jenisKelamin;
+  String? _error;
   bool _loading = false;
   bool _tahapKode = false; // false = isi formulir, true = isi kode verifikasi
   int _hitungMundur = 0;
@@ -36,7 +42,16 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in [_nama, _email, _telp, _password, _konfirmasi, _kode]) {
+    for (final c in [
+      _namaDepan,
+      _namaBelakang,
+      _alamat,
+      _email,
+      _telp,
+      _password,
+      _konfirmasi,
+      _kode,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -56,14 +71,20 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
   }
 
   Future<void> _daftar() async {
+    if (_loading) return;
     if (!_formDaftar.currentState!.validate()) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       await _auth.daftar(
-        nama: _nama.text.trim(),
+        nama: gabungNama(_namaDepan.text, _namaBelakang.text),
         email: _email.text.trim(),
-        noTelp: '+62${_telp.text.trim()}',
+        noTelp: formatNoHp(_telp.text),
         password: _password.text,
+        alamat: _alamat.text.trim(),
+        jenisKelamin: _jenisKelamin,
       );
       if (!mounted) return;
       setState(() => _tahapKode = true);
@@ -71,13 +92,18 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
       pesanSnack(context,
           'Kode verifikasi sudah dikirim ke ${_email.text.trim()}');
     } catch (e) {
-      if (mounted) pesanSnack(context, AuthService.pesanError(e));
+      if (mounted) {
+        setState(() => _error = AuthService.pesanError(e));
+        // Banner ada di atas form yang panjang, jadi beri tahu juga di bawah.
+        pesanSnack(context, AuthService.pesanError(e));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _verifikasi() async {
+    if (_loading) return;
     if (!_formKode.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
@@ -115,104 +141,120 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
     );
   }
 
-  Widget _formDaftarWidget() {
-    return Form(
-      key: _formDaftar,
-      child: Column(
+  Widget _judul(String judul, String sub) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Buat akun baru',
+          Text(
+            judul,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Isi data diri kamu dengan benar ya.',
+          Text(
+            sub,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: AppColors.slate500),
-          ),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _nama,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Nama lengkap',
-              hintText: 'Masukkan nama lengkap',
-            ),
-            validator: (v) => validasiWajib(v, 'Nama'),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              hintText: 'contoh@email.com',
-            ),
-            validator: validasiEmail,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _telp,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Nomor telepon',
-              prefixText: '+62 ',
-              hintText: '81234567890',
-            ),
-            validator: validasiTelp,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _password,
-            obscureText: _sembunyi,
-            decoration: InputDecoration(
-              labelText: 'Kata sandi',
-              hintText: 'Minimal 6 karakter',
-              suffixIcon: IconButton(
-                icon: Icon(_sembunyi
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined),
-                onPressed: () => setState(() => _sembunyi = !_sembunyi),
-              ),
-            ),
-            validator: validasiPassword,
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _konfirmasi,
-            obscureText: _sembunyi,
-            decoration: const InputDecoration(
-              labelText: 'Ulangi kata sandi',
-            ),
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Ulangi kata sandi';
-              if (v != _password.text) return 'Kata sandi tidak sama';
-              return null;
-            },
-          ),
-          const SizedBox(height: 24),
-          TombolUtama(
-            label: 'Daftar',
-            loading: _loading,
-            onPressed: _daftar,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('Sudah punya akun?',
-                  style: TextStyle(color: AppColors.slate500)),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Masuk',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ],
+            style: const TextStyle(fontSize: 14, color: AppColors.slate500),
           ),
         ],
+      );
+
+  Widget _formDaftarWidget() {
+    const jarak = SizedBox(height: 16);
+    return Form(
+      key: _formDaftar,
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _judul('Buat akun baru', 'Isi data diri kamu dengan benar ya.'),
+            const SizedBox(height: 24),
+            if (_error != null) ...[BannerPesan(_error!), jarak],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: FieldAkun(
+                    label: 'Nama depan',
+                    controller: _namaDepan,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.givenName],
+                    validator: cekNamaDepan,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FieldAkun(
+                    label: 'Nama belakang',
+                    controller: _namaBelakang,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.familyName],
+                    validator: cekNamaBelakang,
+                  ),
+                ),
+              ],
+            ),
+            jarak,
+            FieldAkun(
+              label: 'Alamat',
+              controller: _alamat,
+              autofillHints: const [AutofillHints.fullStreetAddress],
+              validator: cekAlamat,
+            ),
+            jarak,
+            PilihJenisKelamin(
+              validator: cekJenisKelamin,
+              onPilih: (v) => _jenisKelamin = v,
+            ),
+            jarak,
+            FieldAkun(
+              label: 'Nomor HP',
+              hint: '81234567890',
+              awalan: '+62',
+              controller: _telp,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: cekNoHp,
+            ),
+            jarak,
+            FieldAkun(
+              label: 'Alamat email',
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              validator: cekEmail,
+            ),
+            jarak,
+            FieldAkun(
+              label: 'Password',
+              keterangan: '(min. 8 karakter)',
+              controller: _password,
+              password: true,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: cekPasswordBaru,
+            ),
+            jarak,
+            FieldAkun(
+              label: 'Verifikasi password',
+              controller: _konfirmasi,
+              password: true,
+              validator: (v) => cekKonfirmasi(v, _password.text),
+              terakhir: true,
+              onKirim: _daftar,
+            ),
+            jarak,
+            TombolUtama(label: 'Daftar', loading: _loading, onPressed: _daftar),
+            const SizedBox(height: 24),
+            TautanAkun(
+              teks: 'Sudah punya akun?',
+              tautan: 'Masuk',
+              onTap: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -221,55 +263,55 @@ class _RegistrasiScreenState extends State<RegistrasiScreen> {
     return Form(
       key: _formKode,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.mark_email_read_outlined,
-              size: 56, color: AppColors.primer),
-          const SizedBox(height: 12),
-          const Text(
-            'Masukkan kode verifikasi',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Kode 6 digit telah dikirim ke\n${_email.text.trim()}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: AppColors.slate500),
-          ),
+          _judul('Masukkan kode verifikasi',
+              'Kode 6 digit telah dikirim ke\n${_email.text.trim()}'),
           const SizedBox(height: 24),
           TextFormField(
             controller: _kode,
+            autofocus: true,
             keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _verifikasi(),
             textAlign: TextAlign.center,
-            maxLength: 6,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
             style: const TextStyle(
               fontSize: 24,
               letterSpacing: 10,
               fontWeight: FontWeight.w700,
             ),
-            decoration: const InputDecoration(
-              counterText: '',
-              hintText: '------',
+            decoration: dekorasiAkun(hint: '------').copyWith(
+              fillColor: AppColors.permukaanAlt,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
             validator: (v) => (v != null && RegExp(r'^\d{6}$').hasMatch(v))
                 ? null
                 : 'Kode harus 6 digit angka',
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           TombolUtama(
             label: 'Verifikasi',
             loading: _loading,
             onPressed: _verifikasi,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextButton(
             onPressed: _hitungMundur > 0 ? null : _kirimUlang,
             child: Text(
               _hitungMundur > 0
                   ? 'Kirim ulang kode ($_hitungMundur dtk)'
                   : 'Kirim ulang kode',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+              ),
             ),
           ),
         ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/login_screen.dart';
+import 'screens/landing_screen.dart';
 import 'screens/shell_screen.dart';
 import 'services/supabase_config.dart';
 import 'theme/app_theme.dart';
@@ -26,7 +26,7 @@ class MarkirApp extends StatelessWidget {
   }
 }
 
-/// Belum login → Login, sudah login → Beranda.
+/// Belum login → Landing, sudah login → Beranda.
 /// Ikut perubahan sesi, jadi pindah halaman otomatis.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -37,14 +37,14 @@ class AuthGate extends StatelessWidget {
       stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {
         // Tunggu event sesi awal supaya user yang sudah login
-        // tidak sempat melihat layar Login.
+        // tidak sempat melihat halaman depan.
         if (!snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
         final sudahLogin = supabase.auth.currentSession != null;
-        return sudahLogin ? const ShellScreen() : const LoginScreen();
+        return sudahLogin ? const ShellScreen() : const LandingScreen();
       },
     );
   }

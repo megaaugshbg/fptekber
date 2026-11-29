@@ -15,7 +15,10 @@ import 'struk_screen.dart';
 
 /// Isi tab Booking: pesanan aktif milik pengguna.
 class BookingAktifScreen extends StatefulWidget {
-  const BookingAktifScreen({super.key});
+  const BookingAktifScreen({super.key, this.kepala});
+
+  /// Ikut tergulir di atas judul (tombol segmen Booking).
+  final Widget? kepala;
 
   @override
   State<BookingAktifScreen> createState() => _BookingAktifScreenState();
@@ -53,15 +56,18 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= batasDesktop;
+    final sisi = desktop ? 24.0 : 16.0;
     return Align(
       alignment: Alignment.topCenter,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(sisi, desktop ? 32 : 20, sisi, 16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 448),
+          constraints: BoxConstraints(maxWidth: 576 - 2 * sisi),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              ?widget.kepala,
               const JudulLayar('Booking Aktif', 'Booking yang sedang berjalan.'),
               FutureBuilder<Map<String, dynamic>?>(
                 future: _aktif,

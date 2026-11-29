@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../widgets/kerangka_markir.dart';
 import '../widgets/markir_widgets.dart';
+import '../widgets/navbar_penuh.dart';
 import 'beranda_screen.dart';
 import 'booking_screen.dart';
 import 'profil_screen.dart';
@@ -27,11 +28,14 @@ class _ShellScreenState extends State<ShellScreen> {
   @override
   void initState() {
     super.initState();
+    subTabBooking.value = 0;
     tabAktif.value = 0;
+    permintaanCari.addListener(_terimaCari);
   }
 
   @override
   void dispose() {
+    permintaanCari.removeListener(_terimaCari);
     _debounce?.cancel();
     _cari.dispose();
     super.dispose();
@@ -43,6 +47,23 @@ class _ShellScreenState extends State<ShellScreen> {
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _kataKunci = teks.trim());
     });
+  }
+
+  /// Enter di kolom cari: cari sekarang dan tampilkan hasil di Beranda.
+  void _kirimCari(String teks) {
+    _debounce?.cancel();
+    setState(() => _kataKunci = teks.trim());
+    tabAktif.value = 0;
+    permintaanCari.addListener(_terimaCari);
+  }
+
+  /// Pencarian yang dikirim navbar di layar lain.
+  void _terimaCari() {
+    final teks = permintaanCari.value;
+    if (teks == null) return;
+    permintaanCari.value = null;
+    _cari.text = teks;
+    _kirimCari(teks);
   }
 
   void _hapusCari() {
@@ -60,15 +81,12 @@ class _ShellScreenState extends State<ShellScreen> {
         return Scaffold(
           body: Column(
             children: [
-              FutureBuilder(
-                future: _profil,
-                builder: (context, snap) => NavbarAtas(
-                  cari: tab == 0 ? _cari : null,
-                  onCariBerubah: _onCari,
-                  nama: _namaOverride ?? (snap.data?['nama'] as String?),
-                  tab: tab,
-                  onTab: (i) => tabAktif.value = i,
-                ),
+              NavbarPenuh(
+                controller: _cari,
+                onCariBerubah: _onCari,
+                onCariKirim: _kirimCari,
+                profil: _profil,
+                nama: _namaOverride,
               ),
               Expanded(
                 child: IndexedStack(

@@ -7,7 +7,11 @@ import 'markir_widgets.dart';
 
 /// Kembali ke kerangka utama (Beranda/Booking) dan pilih tab tujuan.
 void kembaliKeKerangka(BuildContext context, [int tab = 0]) {
-  tabAktif.value = tab;
+  if (tab == 1) {
+    bukaBooking();
+  } else {
+    tabAktif.value = tab;
+  }
   Navigator.of(context).popUntil((r) => r.isFirst);
 }
 

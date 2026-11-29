@@ -15,7 +15,10 @@ import 'riwayat_detail_screen.dart';
 /// Sama dengan halaman riwayat PPPL: filter status, 10 per halaman,
 /// tap item untuk melihat detail.
 class RiwayatScreen extends StatefulWidget {
-  const RiwayatScreen({super.key});
+  const RiwayatScreen({super.key, this.kepala});
+
+  /// Ikut tergulir di atas judul (tombol segmen Booking).
+  final Widget? kepala;
 
   @override
   State<RiwayatScreen> createState() => _RiwayatScreenState();
@@ -112,16 +115,20 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= batasDesktop;
+    final sisi = desktop ? 24.0 : 16.0;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 448),
+        constraints: const BoxConstraints(maxWidth: 576),
         child: RefreshIndicator(
           onRefresh: _muatUlang,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding:
+                EdgeInsets.fromLTRB(sisi, desktop ? 32 : 20, sisi, 16),
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
+              ?widget.kepala,
               const JudulLayar(
                 'Riwayat Booking',
                 'Booking yang sudah selesai atau dibatalkan.',

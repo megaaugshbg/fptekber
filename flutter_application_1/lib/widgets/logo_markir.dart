@@ -20,6 +20,7 @@ class LogoMarkir extends StatelessWidget {
       errorBuilder: (_, _, _) => RichText(
         text: TextSpan(
           style: TextStyle(
+            fontFamily: 'Montserrat',
             fontSize: height * 0.6,
             color: warna,
             fontWeight: FontWeight.w800,

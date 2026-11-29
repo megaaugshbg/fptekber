@@ -5,8 +5,11 @@ import 'markir_widgets.dart';
 
 /// Kerangka halaman Login/Registrasi ala PPPL.
 /// HP: logo di atas, kartu menempel ke bawah layar.
-/// Lebar (>= 900): dua kolom, panel primer di kiri, kartu form di kanan.
+/// Lebar (>= 1024): dua kolom, panel primer di kiri, kartu form di kanan.
 class AuthLayout extends StatelessWidget {
+  /// Login PPPL baru dua kolom di breakpoint lg, bukan di [batasDesktop].
+  static const double _batasDuaKolom = 1024;
+
   const AuthLayout({super.key, required this.child});
 
   final Widget child;
@@ -18,7 +21,7 @@ class AuthLayout extends StatelessWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, c) {
-            if (c.maxWidth >= batasDesktop) return _desktop(context, c);
+            if (c.maxWidth >= _batasDuaKolom) return _desktop(context, c);
             return _mobile(context);
           },
         ),

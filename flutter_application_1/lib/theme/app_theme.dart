@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Token warna PPPL "Markir.In".
 class AppColors {
@@ -13,6 +12,7 @@ class AppColors {
   static const primerPressed = Color(0xFF0C0C5A);
   static const primerSoft = Color(0xFFE6E5F2);
   static const onPrimer = Color(0xFFFFFBE8);
+  static const slate400 = Color(0xFF94A3B8);
   static const slate500 = Color(0xFF64748B);
   static const slate200 = Color(0xFFE2E8F0);
   static const merah = Color(0xFFDC2626);
@@ -34,6 +34,9 @@ List<BoxShadow> get bayanganKartu => const [
       ),
     ];
 
+/// Font lokal di assets/fonts (bobot 400-800), lihat pubspec.yaml.
+const String fontUtama = 'Montserrat';
+
 ThemeData buatTema() {
   OutlineInputBorder border(Color warna, [double lebar = 1]) =>
       OutlineInputBorder(
@@ -43,6 +46,7 @@ ThemeData buatTema() {
 
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: fontUtama,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.primer,
       primary: AppColors.primer,
@@ -53,9 +57,19 @@ ThemeData buatTema() {
     scaffoldBackgroundColor: AppColors.latar,
   );
 
-  final teks = GoogleFonts.instrumentSansTextTheme(base.textTheme).apply(
+  final mont = base.textTheme.apply(
     bodyColor: AppColors.primer,
     displayColor: AppColors.primer,
+  );
+  // Web PPPL memakai spasi huruf normal, bukan bawaan Material.
+  TextStyle? rapat(TextStyle? s) => s?.copyWith(letterSpacing: 0);
+  final teks = mont.copyWith(
+    titleMedium: rapat(mont.titleMedium),
+    titleSmall: rapat(mont.titleSmall),
+    bodyLarge: rapat(mont.bodyLarge),
+    bodyMedium: rapat(mont.bodyMedium),
+    bodySmall: rapat(mont.bodySmall),
+    labelLarge: rapat(mont.labelLarge),
   );
 
   return base.copyWith(
@@ -89,9 +103,11 @@ ThemeData buatTema() {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        textStyle: WidgetStatePropertyAll(
-          GoogleFonts.instrumentSans(
-              fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(
+              fontFamily: fontUtama,
+              fontSize: 15,
+              fontWeight: FontWeight.w600),
         ),
         backgroundColor: WidgetStateProperty.resolveWith((s) {
           if (s.contains(WidgetState.disabled)) return AppColors.permukaanAlt;
@@ -117,8 +133,11 @@ ThemeData buatTema() {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
         ),
-        textStyle: GoogleFonts.instrumentSans(
-            fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle:
+            const TextStyle(
+              fontFamily: fontUtama,
+              fontSize: 15,
+              fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -129,9 +148,10 @@ ThemeData buatTema() {
       thickness: 1,
       space: 1,
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.primer,
-      contentTextStyle: TextStyle(color: AppColors.onPrimer),
+      contentTextStyle: const TextStyle(
+          fontFamily: fontUtama, color: AppColors.onPrimer),
     ),
   );
 }

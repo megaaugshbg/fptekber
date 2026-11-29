@@ -95,7 +95,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           MaterialPageRoute(builder: (_) => CheckInScreen(pemesanan: p)),
         );
       case AksiBooking.parkirBerlangsung:
-        tabAktif.value = 1;
+        bukaBooking();
       case AksiBooking.tidakAda:
         break;
     }
@@ -313,7 +313,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         }
         return LayoutBuilder(
           builder: (context, c) {
-            if (c.maxWidth >= batasDesktop) {
+            if (MediaQuery.sizeOf(context).width >= batasDesktop) {
               final kolom = c.maxWidth >= 1100 ? 4 : 3;
               const jarak = 16.0;
               final lebar = (c.maxWidth - jarak * (kolom - 1)) / kolom;

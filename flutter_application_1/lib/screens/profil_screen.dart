@@ -47,7 +47,7 @@ class DataProfilPengguna {
   }
 }
 
-/// Halaman Pengaturan & Ringkasan Profil Pengguna (Tab ke-3 pada ShellScreen).
+/// Halaman Profil & ringkasan data pengguna (Tab ke-3 pada ShellScreen).
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({
     super.key,
@@ -292,7 +292,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Pengaturan',
+                'Profil',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -363,7 +363,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Kartu Daftar Menu Pengaturan
+              // Kartu daftar menu Profil
               KartuPutih(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 radius: 20,
@@ -392,7 +392,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     ),
                     _ItemMenuSettings(
                       ikon: Icons.account_circle_outlined,
-                      judul: 'Pengaturan Akun',
+                      judul: 'Profil Akun',
                       subjudul: 'Lihat dan ubah data profil pengguna',
                       onTap: _bukaHalamanAkun,
                     ),
@@ -401,7 +401,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       ikon: Icons.history_rounded,
                       judul: 'Aktivitasku',
                       subjudul: 'Lihat riwayat pemesanan parkir',
-                      onTap: () => tabAktif.value = 1,
+                      onTap: () => bukaBooking(riwayat: true),
                     ),
                     const Divider(indent: 56, endIndent: 16),
                     _ItemMenuSettings(
@@ -670,7 +670,7 @@ class _AkunScreenState extends State<AkunScreen> {
                         child: TextButton.icon(
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                          label: const Text('Kembali ke Pengaturan'),
+                          label: const Text('Kembali ke Profil'),
                         ),
                       ),
                       const SizedBox(height: 4),

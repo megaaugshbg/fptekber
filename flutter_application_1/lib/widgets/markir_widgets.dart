@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 export 'logo_markir.dart';
 
 /// Lebar layar mulai dianggap "desktop" (navbar penuh, login 2 kolom).
-const double batasDesktop = 900;
+const double batasDesktop = 768;
 
 /// Kartu putih: border garis 1px + bayangan lembut.
 class KartuPutih extends StatelessWidget {

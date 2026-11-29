@@ -6,40 +6,31 @@ import 'riwayat_screen.dart';
 
 /// Sub-tab di menu Booking: 0 Aktif, 1 Riwayat.
 /// Dibagi supaya layar lain bisa langsung membuka Riwayat
-/// (set nilainya, lalu tabAktif.value = 1).
+/// (lihat bukaBooking di kerangka_markir.dart).
 final ValueNotifier<int> subTabBooking = ValueNotifier<int>(0);
 
 /// Isi tab Booking: pilihan "Aktif | Riwayat" seperti di PPPL.
+/// Tombol segmen menjadi bagian atas isi gulir tiap halaman.
 class BookingScreen extends StatelessWidget {
   const BookingScreen({super.key});
+
+  Widget _kepala(int aktif) => Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: _TabBooking(
+          aktif: aktif,
+          onPilih: (i) => subTabBooking.value = i,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: subTabBooking,
-      builder: (context, sub, _) => Column(
+      builder: (context, sub, _) => IndexedStack(
+        index: sub,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 448),
-                child: _TabBooking(
-                  aktif: sub,
-                  onPilih: (i) => subTabBooking.value = i,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: IndexedStack(
-              index: sub,
-              children: const [
-                BookingAktifScreen(),
-                RiwayatScreen(),
-              ],
-            ),
-          ),
+          BookingAktifScreen(kepala: _kepala(0)),
+          RiwayatScreen(kepala: _kepala(1)),
         ],
       ),
     );

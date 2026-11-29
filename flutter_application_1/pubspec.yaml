@@ -35,7 +35,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.18.3
-  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:
@@ -61,6 +60,20 @@ flutter:
 
   assets:
     - assets/images/logo-trim.png
+
+  fonts:
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Montserrat-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Montserrat-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Montserrat-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Montserrat-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -92,9 +105,3 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
-
-# Workaround: path_provider_foundation >=2.5 menarik objective_c yang punya
-# build hook native assets; hook itu gagal bila path Flutter SDK berspasi
-# (flutter test error). Versi 2.4.x tidak memakainya (hanya iOS/macOS).
-dependency_overrides:
-  path_provider_foundation: 2.4.1

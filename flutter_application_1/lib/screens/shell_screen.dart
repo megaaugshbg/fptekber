@@ -54,7 +54,6 @@ class _ShellScreenState extends State<ShellScreen> {
     _debounce?.cancel();
     setState(() => _kataKunci = teks.trim());
     tabAktif.value = 0;
-    permintaanCari.addListener(_terimaCari);
   }
 
   /// Pencarian yang dikirim navbar di layar lain.
@@ -72,6 +71,17 @@ class _ShellScreenState extends State<ShellScreen> {
     setState(() => _kataKunci = '');
   }
 
+  Widget _navbar({bool transparan = false, bool menumpang = false}) =>
+      NavbarPenuh(
+        controller: _cari,
+        onCariBerubah: _onCari,
+        onCariKirim: _kirimCari,
+        profil: _profil,
+        nama: _namaOverride,
+        transparan: transparan,
+        menumpang: menumpang,
+      );
+
   @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width >= batasDesktop;
@@ -81,21 +91,22 @@ class _ShellScreenState extends State<ShellScreen> {
         return Scaffold(
           body: Column(
             children: [
-              NavbarPenuh(
-                controller: _cari,
-                onCariBerubah: _onCari,
-                onCariKirim: _kirimCari,
-                profil: _profil,
-                nama: _namaOverride,
-              ),
+              // Di Beranda navbar menumpang di atas hero (diatur di sana).
+              tab == 0 ? const SizedBox.shrink() : _navbar(),
               Expanded(
                 child: IndexedStack(
                   index: tab,
                   children: [
                     BerandaScreen(
                       profil: _profil,
+                      nama: _namaOverride,
+                      cari: _cari,
                       kataKunci: _kataKunci,
+                      onCariBerubah: _onCari,
+                      onCariKirim: _kirimCari,
                       onHapusPencarian: _hapusCari,
+                      navbar: (transparan) =>
+                          _navbar(transparan: transparan, menumpang: true),
                     ),
                     const BookingScreen(),
                     ProfilScreen(

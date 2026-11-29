@@ -39,7 +39,17 @@ class NavbarAtas extends StatelessWidget {
     this.nama,
     this.tab,
     this.onTab,
+    this.transparan = false,
+    this.menumpang = false,
   });
+
+  /// Navbar Beranda yang melayang di atas isi: berbayang saat solid.
+  final bool menumpang;
+
+  /// Di atas foto: latar bening, isi terang, kolom cari disembunyikan.
+  final bool transparan;
+
+  Color get _warna => transparan ? AppColors.onPrimer : AppColors.primer;
 
   /// Jika null, kolom cari tidak ditampilkan.
   final TextEditingController? cari;
@@ -53,6 +63,10 @@ class NavbarAtas extends StatelessWidget {
   Widget build(BuildContext context) {
     final lebar = MediaQuery.sizeOf(context).width;
     final desktop = lebar >= batasDesktop;
+    // Lebar menengah: logo dan jarak dirapatkan, nama disembunyikan,
+    // supaya kolom cari tidak menyusut.
+    final sempit = lebar < 1024;
+    final jarak = sempit ? 16.0 : 24.0;
     final kolomCari = cari == null
         ? null
         : _KolomCari(
@@ -67,35 +81,50 @@ class NavbarAtas extends StatelessWidget {
         height: 80,
         child: Row(
           children: [
-            const LogoMarkir(height: 60),
-            const SizedBox(width: 24),
+            LogoMarkir(height: sempit ? 48 : 60, krem: transparan),
+            SizedBox(width: jarak),
             Expanded(
               child: Row(
                 children: [
                   if (kolomCari != null) ...[
+                    // Menu menempel setelah kolom cari, seperti saat solid.
                     Flexible(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 384),
-                        child: kolomCari,
+                        // Tempatnya tetap dipesan agar menu tidak melompat.
+                        child: Visibility(
+                          visible: !transparan,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: kolomCari,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 24),
+                    SizedBox(width: jarak),
                   ],
-                  if (tab != null && onTab != null) _menuUtama(),
+                  if (tab != null && onTab != null)
+                    _MenuTengah(
+                      tengah: transparan,
+                      child: _menuUtama(jarak),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(width: 24),
-            if (nama != null) ...[
+            SizedBox(width: jarak),
+            if (nama != null && !sempit) ...[
               ConstrainedBox(
-                // Di layar sempit nama dipendekkan agar kolom cari tetap terpakai.
-                constraints: BoxConstraints(maxWidth: lebar < 1024 ? 80 : 160),
+                constraints: const BoxConstraints(maxWidth: 160),
                 child: Text(
                   nama!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 14, color: AppColors.slate500),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: transparan
+                        ? AppColors.onPrimer.withValues(alpha: 0.85)
+                        : AppColors.slate500,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -105,7 +134,12 @@ class NavbarAtas extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 34),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                side: const BorderSide(color: AppColors.garis),
+                foregroundColor: _warna,
+                side: BorderSide(
+                  color: transparan
+                      ? AppColors.onPrimer.withValues(alpha: 0.5)
+                      : AppColors.garis,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -127,21 +161,23 @@ class NavbarAtas extends StatelessWidget {
           children: [
             Row(
               children: [
-                const LogoMarkir(height: 42),
+                LogoMarkir(height: 42, krem: transparan),
                 const Spacer(),
                 IconButton(
                   tooltip: 'Keluar',
                   constraints:
                       const BoxConstraints.tightFor(width: 40, height: 40),
                   padding: EdgeInsets.zero,
-                  hoverColor: AppColors.permukaanAlt,
-                  icon: const IkonMarkir(BentukIkon.keluar,
-                      warna: AppColors.primer, ukuran: 20, tebal: 2),
+                  hoverColor: transparan
+                      ? AppColors.onPrimer.withValues(alpha: 0.15)
+                      : AppColors.permukaanAlt,
+                  icon: IkonMarkir(BentukIkon.keluar,
+                      warna: _warna, ukuran: 20, tebal: 2),
                   onPressed: () => keluarDariAplikasi(context),
                 ),
               ],
             ),
-            if (kolomCari != null) ...[
+            if (kolomCari != null && !transparan) ...[
               const SizedBox(height: 12),
               kolomCari,
             ],
@@ -150,11 +186,28 @@ class NavbarAtas extends StatelessWidget {
       );
     }
 
-    return Container(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.permukaan,
-        border: Border(bottom: BorderSide(color: AppColors.garis)),
+      decoration: BoxDecoration(
+        color: AppColors.permukaan
+            .withValues(alpha: transparan ? 0 : (menumpang ? 0.95 : 1)),
+        boxShadow: menumpang
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: transparan ? 0 : 0.05),
+                  blurRadius: 3,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.garis.withValues(alpha: transparan ? 0 : 1),
+          ),
+        ),
       ),
       child: SafeArea(
         bottom: false,
@@ -169,35 +222,87 @@ class NavbarAtas extends StatelessWidget {
   }
 
   /// Menu desktop. RIWAYAT membuka halaman Booking pada tab Riwayat.
-  Widget _menuUtama() {
+  Widget _menuUtama(double jarak) {
     return ValueListenableBuilder<int>(
       valueListenable: subTabBooking,
       builder: (context, sub, _) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _MenuNav('Home', aktif: tab == 0, onTap: () => onTab!(0)),
-          const SizedBox(width: 24),
+          _MenuNav('Home',
+              warna: _warna, aktif: tab == 0, onTap: () => onTab!(0)),
+          SizedBox(width: jarak),
           _MenuNav(
             'Riwayat',
+            warna: _warna,
             aktif: tab == 1 && sub == 1,
             onTap: () {
               subTabBooking.value = 1;
               onTab!(1);
             },
           ),
-          const SizedBox(width: 24),
-          _MenuNav('Profil', aktif: tab == 2, onTap: () => onTab!(2)),
+          SizedBox(width: jarak),
+          _MenuNav('Profil',
+              warna: _warna, aktif: tab == 2, onTap: () => onTab!(2)),
         ],
       ),
     );
   }
 }
 
+/// Menggeser menu ke tengah layar saat [tengah], dengan animasi.
+class _MenuTengah extends StatefulWidget {
+  const _MenuTengah({required this.tengah, required this.child});
+
+  final bool tengah;
+  final Widget child;
+
+  @override
+  State<_MenuTengah> createState() => _MenuTengahState();
+}
+
+class _MenuTengahState extends State<_MenuTengah> {
+  double _geser = 0;
+
+  /// Jarak dari posisi asli (tanpa geseran) ke tengah layar.
+  void _ukur() {
+    if (!mounted) return;
+    final kotak = context.findRenderObject() as RenderBox?;
+    if (kotak == null || !kotak.hasSize) return;
+    final kiri = kotak.localToGlobal(Offset.zero).dx;
+    final geser =
+        MediaQuery.sizeOf(context).width / 2 - (kiri + kotak.size.width / 2);
+    if ((geser - _geser).abs() > 0.5) setState(() => _geser = geser);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Diukur ulang tiap dibangun: lebar layar atau menu bisa berubah.
+    MediaQuery.sizeOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ukur());
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: widget.tengah ? _geser : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 500),
+      curve: const Cubic(0.22, 0.61, 0.36, 1),
+      child: widget.child,
+      builder: (context, x, anak) =>
+          Transform.translate(offset: Offset(x, 0), child: anak),
+    );
+  }
+}
+
 /// Satu menu: huruf kapital, tebal, aktif bergaris bawah.
 class _MenuNav extends StatefulWidget {
-  const _MenuNav(this.label, {required this.aktif, required this.onTap});
+  const _MenuNav(
+    this.label, {
+    required this.warna,
+    required this.aktif,
+    required this.onTap,
+  });
 
   final String label;
+  final Color warna;
   final bool aktif;
   final VoidCallback onTap;
 
@@ -211,9 +316,10 @@ class _MenuNavState extends State<_MenuNav> {
   @override
   Widget build(BuildContext context) {
     final garis = widget.aktif
-        ? AppColors.primer
+        ? widget.warna
         : _hover
-            ? AppColors.primer.withValues(alpha: 0.3)
+            ? widget.warna.withValues(
+                alpha: widget.warna == AppColors.onPrimer ? 0.5 : 0.3)
             : Colors.transparent;
     return InkWell(
       onTap: widget.onTap,
@@ -227,11 +333,11 @@ class _MenuNavState extends State<_MenuNav> {
         child: Text(
           widget.label.toUpperCase(),
           semanticsLabel: widget.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.35,
-            color: AppColors.primer,
+            color: widget.warna,
           ),
         ),
       ),

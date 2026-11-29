@@ -1,52 +1,104 @@
 import 'package:flutter/material.dart';
 
+import '../services/data_beranda.dart';
 import '../services/data_pemesanan.dart';
-import '../services/format_pemesanan.dart';
 import '../services/lokasi_service.dart';
 import '../services/pemesanan_service.dart';
 import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
+import '../widgets/beranda/carousel_mal.dart';
+import '../widgets/beranda/hero_beranda.dart';
+import '../widgets/beranda/kartu_pencarian.dart';
+import '../widgets/beranda/riwayat_terakhir.dart';
 import '../widgets/kerangka_markir.dart';
 import '../widgets/markir_widgets.dart';
 import 'check_in_screen.dart';
 import 'konfirmasi_pesanan_screen.dart';
 import 'pilih_slot_screen.dart';
+import 'riwayat_detail_screen.dart';
+
+/// Jarak gulir sebelum navbar berubah menjadi solid.
+const double _batasGulir = 40;
+
+/// Lebar maksimal kartu pencarian, banner, dan keadaan kosong.
+const double _lebarNyaman = 768;
 
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({
     super.key,
     required this.profil,
+    required this.cari,
     required this.kataKunci,
+    required this.onCariBerubah,
+    required this.onCariKirim,
     required this.onHapusPencarian,
+    required this.navbar,
+    this.nama,
+    this.muatLokasi,
+    this.muatAktif,
+    this.muatRiwayat,
   });
 
   final Future<Map<String, dynamic>> profil;
+
+  /// Mengalahkan nama dari [profil] (mis. setelah profil diubah).
+  final String? nama;
+  final TextEditingController cari;
   final String kataKunci;
+  final ValueChanged<String> onCariBerubah;
+  final ValueChanged<String> onCariKirim;
   final VoidCallback onHapusPencarian;
+
+  /// Navbar yang menumpang di atas hero; transparan selama belum digulir.
+  final Widget Function(bool transparan) navbar;
+
+  /// Sumber data; bawaan layanan asli (diganti saat uji).
+  final Future<List<Map<String, dynamic>>> Function(String kataKunci)?
+      muatLokasi;
+  final Future<Map<String, dynamic>?> Function()? muatAktif;
+  final Future<List<Map<String, dynamic>>> Function()? muatRiwayat;
 
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  final _lokasi = LokasiService();
-  final _pemesanan = PemesananService();
+  final _gulir = ScrollController();
+  final _tergulir = ValueNotifier<bool>(false);
 
-  late Future<List<Map<String, dynamic>>> _daftarLokasi;
+  /// Navbar dibuat solid selama dipakai lewat keyboard.
+  final _fokusNavbar = ValueNotifier<bool>(false);
+
+  /// Semua lokasi (untuk pilihan kota) dan hasil pencarian saat ini.
+  /// Null selama belum pernah berhasil atau gagal dimuat.
+  List<Map<String, dynamic>>? _semua;
+  List<Map<String, dynamic>>? _hasil;
+  bool _gagal = false;
+  int _token = 0;
+  String? _pilihanKota;
+
   late Future<Map<String, dynamic>?> _aktif;
+  List<Map<String, dynamic>>? _riwayat;
+  bool _riwayatGagal = false;
 
   @override
   void initState() {
     super.initState();
-    _muat();
-    versiData.addListener(_muatAktif);
+    _muatLokasi();
+    _aktif = _ambilAktif();
+    _muatRiwayat();
+    _gulir.addListener(_saatDigulir);
+    versiData.addListener(_muatPesanan);
     tabAktif.addListener(_saatTabBerubah);
   }
 
   @override
   void dispose() {
-    versiData.removeListener(_muatAktif);
+    versiData.removeListener(_muatPesanan);
     tabAktif.removeListener(_saatTabBerubah);
+    _gulir.dispose();
+    _tergulir.dispose();
+    _fokusNavbar.dispose();
     super.dispose();
   }
 
@@ -56,27 +108,70 @@ class _BerandaScreenState extends State<BerandaScreen> {
     if (old.kataKunci != widget.kataKunci) _muatLokasi();
   }
 
-  void _muatLokasi() {
-    setState(() {
-      _daftarLokasi = _lokasi.cariLokasi(kataKunci: widget.kataKunci);
-    });
+  void _saatDigulir() => _tergulir.value = _gulir.offset > _batasGulir;
+
+  Future<List<Map<String, dynamic>>> _ambilLokasi(String kata) {
+    final muat = widget.muatLokasi;
+    if (muat != null) return muat(kata);
+    return LokasiService().cariLokasi(kataKunci: kata);
   }
 
-  void _muat() {
-    _daftarLokasi = _lokasi.cariLokasi(kataKunci: widget.kataKunci);
-    // Pesanan aktif hanya pelengkap: kalau gagal, banner tidak ditampilkan.
-    _aktif = _pemesanan.pesananAktif().catchError((_) => null);
+  Future<void> _muatLokasi() async {
+    final token = ++_token;
+    final kata = widget.kataKunci;
+    try {
+      final hasil = await _ambilLokasi(kata);
+      final semua =
+          kata.isEmpty ? hasil : (_semua ?? await _ambilLokasi(''));
+      if (!mounted || token != _token) return;
+      setState(() {
+        _hasil = hasil;
+        _semua = semua;
+        _gagal = false;
+      });
+    } catch (_) {
+      if (!mounted || token != _token) return;
+      setState(() => _gagal = true);
+    }
   }
 
-  void _muatAktif() {
+  /// Pesanan aktif hanya pelengkap: kalau gagal, banner tidak ditampilkan.
+  Future<Map<String, dynamic>?> _ambilAktif() async {
+    try {
+      final muat = widget.muatAktif;
+      return await (muat != null ? muat() : PemesananService().pesananAktif());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _muatRiwayat() async {
+    try {
+      final muat = widget.muatRiwayat;
+      final data = await (muat != null
+          ? muat()
+          : PemesananService().daftarRiwayat(perHalaman: 3));
+      if (!mounted) return;
+      setState(() {
+        _riwayat = data;
+        _riwayatGagal = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _riwayatGagal = true);
+    }
+  }
+
+  void _muatPesanan() {
     if (!mounted) return;
     setState(() {
-      _aktif = _pemesanan.pesananAktif().catchError((_) => null);
+      _aktif = _ambilAktif();
     });
+    _muatRiwayat();
   }
 
   void _saatTabBerubah() {
-    if (tabAktif.value == 0) _muatAktif();
+    if (tabAktif.value == 0) _muatPesanan();
   }
 
   /// Banner pesanan aktif menuju layar yang sesuai status.
@@ -106,42 +201,135 @@ class _BerandaScreenState extends State<BerandaScreen> {
       context,
       MaterialPageRoute(builder: (_) => PilihSlotScreen(lokasi: lokasi)),
     );
-    if (mounted) setState(_muat);
+    if (!mounted) return;
+    _muatLokasi();
+    _muatPesanan();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1152),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            FutureBuilder<Map<String, dynamic>>(
-              future: widget.profil,
-              builder: (context, snap) {
-                final nama = (snap.data?['nama'] as String?)?.trim() ?? '';
-                final depan = nama.isEmpty ? '' : nama.split(RegExp(r'\s+')).first;
-                return Text(
-                  depan.isEmpty
-                      ? 'Halo! Mau parkir di mana?'
-                      : 'Halo, $depan! Mau parkir di mana?',
-                  style: const TextStyle(
-                      fontSize: 14, color: AppColors.slate500),
-                );
-              },
+    final lebar = MediaQuery.sizeOf(context).width;
+    final md = lebar >= batasDesktop;
+    final sisi = lebar >= 1024 ? 48.0 : (md ? 32.0 : 16.0);
+    // Hero memanjang di belakang navbar.
+    final tinggiHero =
+        MediaQuery.paddingOf(context).top + (md ? 500.0 : 360.0);
+    // Bagian kartu pencarian yang menumpang di atas hero.
+    final tumpang = md ? 96.0 : 80.0;
+    final antarBagian = SizedBox(height: md ? 32 : 24);
+
+    final kota = daftarKota(_semua ?? const []);
+    final dipilih = kotaAktif(kota, _pilihanKota);
+
+    Widget isi(Widget anak) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: sisi),
+          child: anak,
+        );
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: SingleChildScrollView(
+            controller: _gulir,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: tinggiHero,
+                      child: _hero(dipilih),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(top: tinggiHero - tumpang),
+                      child: isi(
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                                maxWidth: _lebarNyaman),
+                            child: KartuPencarian(
+                              controller: widget.cari,
+                              onBerubah: widget.onCariBerubah,
+                              onKirim: widget.onCariKirim,
+                              kota: kota,
+                              kotaDipilih: dipilih,
+                              onPilihKota: (k) =>
+                                  setState(() => _pilihanKota = k),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: md ? 40 : 32),
+                isi(_bannerAktif()),
+                isi(_judul(dipilih)),
+                const SizedBox(height: 16),
+                _daftar(dipilih, sisi),
+                antarBagian,
+                isi(
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: md ? 576 : double.infinity),
+                      child: RiwayatTerakhir(
+                        data: _riwayat,
+                        gagal: _riwayatGagal,
+                        onLihatSemua: () => bukaBooking(riwayat: true),
+                        onBuka: _bukaRiwayat,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: md ? 40 : 24),
+              ],
             ),
-            const SizedBox(height: 12),
-            _bannerAktif(),
-            _judul(),
-            const SizedBox(height: 12),
-            _chipFilter(),
-            const SizedBox(height: 16),
-            _daftar(),
-          ],
+          ),
         ),
-      ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (fokus) => _fokusNavbar.value = fokus &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_tergulir, _fokusNavbar]),
+              builder: (context, _) => widget
+                  .navbar(!_tergulir.value && !_fokusNavbar.value),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _bukaRiwayat(Map<String, dynamic> p) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RiwayatDetailScreen(pemesanan: p)),
+    );
+  }
+
+  Widget _hero(String? kota) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: widget.profil,
+      builder: (context, snap) {
+        final depan =
+            namaDepan(widget.nama ?? (snap.data?['nama'] as String?));
+        return HeroBeranda(
+          kota: kota == kotaLainnya ? null : kota,
+          sapaan: depan.isEmpty ? 'Hey' : 'Hey, $depan',
+        );
+      },
     );
   }
 
@@ -152,7 +340,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         final p = snap.data;
         if (p == null) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.only(bottom: 24),
           child: Material(
             color: AppColors.permukaanAlt,
             borderRadius: BorderRadius.circular(12),
@@ -188,178 +376,118 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _judul() {
+  /// Lokasi kota terpilih, yang buka lebih dulu lalu urut nama.
+  List<Map<String, dynamic>> _tampil(String? kota) =>
+      urutkanMal(saringKota(_hasil ?? const [], kota), DateTime.now());
+
+  Widget _judul(String? kota) {
     final cari = widget.kataKunci;
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _daftarLokasi,
-      builder: (context, snap) {
-        final n = snap.data?.length;
-        final info = Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          children: [
-            if (cari.isNotEmpty)
-              Text('Hasil untuk “$cari” ·',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.slate500)),
-            if (cari.isNotEmpty)
-              InkWell(
-                onTap: widget.onHapusPencarian,
-                child: const Text(
-                  'Hapus pencarian',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              )
-            else if (n != null)
-              Text('$n lokasi',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.slate500)),
-          ],
-        );
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            const Text('Mal',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: info,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+    final md = MediaQuery.sizeOf(context).width >= batasDesktop;
+    final n = _gagal ? 0 : _tampil(kota).length;
+    const abu = TextStyle(fontSize: 14, color: AppColors.slate500);
 
-  Widget _chipFilter() {
-    return Wrap(
-      spacing: 8,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.primer,
-            borderRadius: BorderRadius.circular(999),
+    Widget? kanan;
+    if (cari.isNotEmpty) {
+      kanan = Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Hasil untuk “'),
+              TextSpan(
+                text: cari,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: AppColors.primer),
+              ),
+              const TextSpan(text: '” ·'),
+            ]),
+            style: abu,
           ),
-          child: const Text(
-            'Semua',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.onPrimer,
-            ),
-          ),
-        ),
-        // TODO(geolokasi): aktifkan setelah posisi pengguna tersedia
-        // (LokasiService.cariLokasi sudah mendukung latUser/lngUser).
-        Tooltip(
-          message: 'Izinkan akses lokasi untuk memakai filter ini',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.slate200.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(999),
-            ),
+          InkWell(
+            onTap: widget.onHapusPencarian,
             child: const Text(
-              'Terdekat',
+              'Hapus pencarian',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: AppColors.slate500,
+                decoration: TextDecoration.underline,
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      );
+    } else if (n > 0) {
+      kanan = Text('$n lokasi', style: abu);
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          Text(
+            kota == null || kota == kotaLainnya ? 'Mal Parkir' : 'Mal di $kota',
+            style: TextStyle(
+                fontSize: md ? 24 : 20, fontWeight: FontWeight.w700),
+          ),
+          ?kanan,
+        ],
+      ),
     );
   }
 
-  Widget _daftar() {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _daftarLokasi,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final data = snap.data ?? [];
-        if (snap.hasError) {
-          return _kosong(
-            'Data lahan parkir belum tersedia',
-            'Silakan coba lagi nanti.',
-          );
-        }
-        if (data.isEmpty) {
-          if (widget.kataKunci.isNotEmpty) {
-            return _kosong(
-              'Tidak ada mal yang cocok',
-              'Coba kata kunci lain.',
-              tombol: 'Tampilkan semua mal',
-            );
-          }
-          return _kosong(
-            'Data lahan parkir belum tersedia',
-            'Silakan coba lagi nanti.',
-          );
-        }
-        return LayoutBuilder(
-          builder: (context, c) {
-            if (MediaQuery.sizeOf(context).width >= batasDesktop) {
-              final kolom = c.maxWidth >= 1100 ? 4 : 3;
-              const jarak = 16.0;
-              final lebar = (c.maxWidth - jarak * (kolom - 1)) / kolom;
-              return Wrap(
-                spacing: jarak,
-                runSpacing: jarak,
-                children: [
-                  for (final l in data)
-                    SizedBox(
-                      width: lebar,
-                      child: _KartuMal(data: l, onTap: () => _bukaSlot(l)),
-                    ),
-                ],
-              );
-            }
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final l in data)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: SizedBox(
-                          width: 264,
-                          child: _KartuMal(data: l, onTap: () => _bukaSlot(l)),
-                        ),
-                      ),
-                  ],
+  Widget _daftar(String? kota, double sisi) {
+    if (_hasil == null && !_gagal) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final data = _tampil(kota);
+    if (!_gagal && data.isNotEmpty) {
+      return CarouselMal(
+        key: ValueKey('$kota|${widget.kataKunci}'),
+        data: data,
+        sisi: sisi,
+        onTap: _bukaSlot,
+      );
+    }
+    final tidakCocok = !_gagal && widget.kataKunci.isNotEmpty;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: sisi),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _lebarNyaman),
+          child: tidakCocok
+              ? _kosong(
+                  'Tidak ada mal yang cocok',
+                  'Coba kata kunci lain atau pilih kota lain.',
+                  tombol: 'Tampilkan semua mal',
+                )
+              : _kosong(
+                  'Data lahan parkir belum tersedia',
+                  'Silakan coba lagi nanti.',
                 ),
-              ),
-            );
-          },
-        );
-      },
+        ),
+      ),
     );
   }
 
   Widget _kosong(String judul, String sub, {String? tombol}) {
     return CustomPaint(
-      painter: DashedBorderPainter(warna: AppColors.garis),
+      foregroundPainter: DashedBorderPainter(warna: AppColors.garis),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+        decoration: BoxDecoration(
+          color: AppColors.permukaan,
+          borderRadius: BorderRadius.circular(24),
+        ),
         child: Column(
           children: [
             Text(judul,
@@ -373,179 +501,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     fontSize: 14, color: AppColors.slate500)),
             if (tombol != null) ...[
               const SizedBox(height: 16),
-              SizedBox(
-                width: 220,
-                child: TombolUtama(
-                  label: tombol,
-                  onPressed: widget.onHapusPencarian,
+              ElevatedButton(
+                onPressed: widget.onHapusPencarian,
+                style: const ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+                  padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 20)),
                 ),
+                child: Text(tombol),
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-String _formatJarak(double km) {
-  if (km < 1) return '${(km * 1000).round()} m';
-  return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
-}
-
-/// Kartu satu mal (tanpa foto; bagian atas = blok ikon).
-class _KartuMal extends StatefulWidget {
-  const _KartuMal({required this.data, required this.onTap});
-
-  final Map<String, dynamic> data;
-  final VoidCallback onTap;
-
-  @override
-  State<_KartuMal> createState() => _KartuMalState();
-}
-
-class _KartuMalState extends State<_KartuMal> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.data;
-    final nama = (d['nama'] as String?) ?? '-';
-    final alamat = (d['alamat'] as String?) ?? '';
-    final tarif = d['tarif_per_jam'] as num?;
-    final slot = (d['slot_tersedia'] as int?) ?? 0;
-    final jarak = d['jarak_km'] as double?;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        transform: Matrix4.translationValues(0, _hover ? -2 : 0, 0),
-        decoration: BoxDecoration(
-          color: AppColors.permukaan,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.garis),
-          boxShadow: bayanganKartu,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 96,
-                  width: double.infinity,
-                  color: AppColors.permukaanAlt,
-                  child: Stack(
-                    children: [
-                      const Center(
-                        child: Icon(Icons.local_parking_rounded,
-                            size: 44, color: AppColors.primer),
-                      ),
-                      if (jarak != null)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppColors.permukaan,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.navigation_rounded, size: 12),
-                                const SizedBox(width: 4),
-                                Text(_formatJarak(jarak),
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nama,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        alamat,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.slate500),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          if (slot > 0)
-                            Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: '$slot',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700),
-                                ),
-                                const TextSpan(
-                                  text: ' slot kosong',
-                                  style: TextStyle(color: AppColors.slate500),
-                                ),
-                              ]),
-                              style: const TextStyle(fontSize: 13),
-                            )
-                          else
-                            const Text('Slot penuh',
-                                style: TextStyle(
-                                    fontSize: 13, color: AppColors.slate500)),
-                          const SizedBox(width: 8),
-                          if (slot > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.primerSoft,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Text('Normal',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600)),
-                            ),
-                        ],
-                      ),
-                      if (tarif != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          '${formatRupiah(tarif)}/jam',
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

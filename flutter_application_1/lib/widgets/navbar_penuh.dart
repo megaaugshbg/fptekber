@@ -21,7 +21,15 @@ class NavbarPenuh extends StatefulWidget {
     this.onCariKirim,
     this.profil,
     this.nama,
+    this.transparan = false,
+    this.menumpang = false,
   });
+
+  /// Navbar Beranda yang melayang di atas isi.
+  final bool menumpang;
+
+  /// Varian di atas foto: tanpa latar dan tanpa kolom cari.
+  final bool transparan;
 
   final TextEditingController? controller;
   final ValueChanged<String>? onCariBerubah;
@@ -74,6 +82,8 @@ class _NavbarPenuhState extends State<NavbarPenuh> {
           nama: widget.nama ?? (snap.data?['nama'] as String?),
           tab: tabAktif.value,
           onTab: _bukaTab,
+          transparan: widget.transparan,
+          menumpang: widget.menumpang,
         ),
       ),
     );

@@ -72,21 +72,61 @@ String? cekPasswordBaru(String? v) {
 String? cekKonfirmasi(String? v, String password) =>
     v == password ? null : 'Verifikasi password tidak cocok.';
 
-/// Foto mal di assets berdasarkan nama lokasi (sama dengan peta di PPPL).
+/// Foto bawaan menurut nama lokasi (berkas di assets/images/mal/).
+const _fotoBawaan = {
+  'Parkir Tunjungan Plaza': 'TunjunganPlaza.jpg',
+  'Parkir Mall Galaxy': 'GalaxyMall.jpg',
+  'Parkir Pakuwon Mall': 'PakuwonMall.jpg',
+  'Parkir Grand City': 'GrandCity.jpg',
+  'Parkir Ciputra World': 'CiputraWorld.jpg',
+  'Parkir Royal Plaza': 'RoyalPlaza.jpg',
+  'Parkir City of Tomorrow': 'CITO.jpg',
+  'Parkir East Coast Center': 'EastCoast.jpg',
+  // Jakarta
+  'Parkir Senayan City': 'SenCy.jpg',
+  'Parkir Lippo Mall Puri': 'LippoMallPuri.jpg',
+  'Parkir Grand Indonesia': 'GrandIndonesia.jpg',
+  // Bogor
+  'Parkir AEON Mall Sentul City': 'AeonMallSentul.jpg',
+  'Parkir Botani Square': 'BotaniSquare.jpg',
+  // Bandung (ekstensi huruf besar harus persis sama)
+  'Parkir Paris Van Java': 'ParisVanJava.JPG',
+  'Parkir Trans Studio Mall': 'TSMBandung.jpg',
+  // Yogyakarta
+  'Parkir Malioboro Mall': 'MalioboroMall.jpg',
+  'Parkir Jogja City Mall': 'JCM.jpg',
+  // Malang
+  'Parkir Malang Town Square': 'Matos.jpg',
+  'Parkir Mall Olympic Garden': 'OlympicGarden.jpg',
+};
+
+/// Cadangan untuk penulisan nama lain dari mal Surabaya.
+const _kataKunciFoto = {
+  'tunjungan': 'TunjunganPlaza.jpg',
+  'galaxy': 'GalaxyMall.jpg',
+  'pakuwon': 'PakuwonMall.jpg',
+  'grand city': 'GrandCity.jpg',
+  'ciputra': 'CiputraWorld.jpg',
+  'royal': 'RoyalPlaza.jpg',
+  'city of tomorrow': 'CITO.jpg',
+  'cito': 'CITO.jpg',
+  'east coast': 'EastCoast.jpg',
+};
+
+/// Huruf kecil, spasi ganda dirapikan, awalan "parkir" diabaikan.
+String _rapikanNama(String nama) => nama
+    .toLowerCase()
+    .trim()
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceFirst(RegExp(r'^parkir '), '');
+
+/// Foto mal di assets berdasarkan nama lokasi.
 String fotoMal(String nama) {
-  final n = nama.toLowerCase();
-  const peta = {
-    'tunjungan': 'TunjunganPlaza.jpg',
-    'galaxy': 'GalaxyMall.jpg',
-    'pakuwon': 'PakuwonMall.jpg',
-    'grand city': 'GrandCity.jpg',
-    'ciputra': 'CiputraWorld.jpg',
-    'royal': 'RoyalPlaza.jpg',
-    'city of tomorrow': 'CITO.jpg',
-    'cito': 'CITO.jpg',
-    'east coast': 'EastCoast.jpg',
-  };
-  for (final e in peta.entries) {
+  final n = _rapikanNama(nama);
+  for (final e in _fotoBawaan.entries) {
+    if (_rapikanNama(e.key) == n) return 'assets/images/mal/${e.value}';
+  }
+  for (final e in _kataKunciFoto.entries) {
     if (n.contains(e.key)) return 'assets/images/mal/${e.value}';
   }
   return 'assets/images/mal/default.png';

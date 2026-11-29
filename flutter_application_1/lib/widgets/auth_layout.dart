@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'form_akun.dart';
 import 'markir_widgets.dart';
 
-/// Kerangka halaman Login/Registrasi ala PPPL.
-/// HP: logo di atas, kartu menempel ke bawah layar.
-/// Lebar (>= 1024): dua kolom, panel primer di kiri, kartu form di kanan.
+/// Kerangka Login/Registrasi, mengikuti layouts/guest PPPL.
+/// HP: satu kolom, kartu melengkung menempel ke bawah, logo di atas kartu.
+/// Lebar (>= 1024): panel primer di kiri, kartu form di kanan.
 class AuthLayout extends StatelessWidget {
-  /// Login PPPL baru dua kolom di breakpoint lg, bukan di [batasDesktop].
-  static const double _batasDuaKolom = 1024;
-
   const AuthLayout({super.key, required this.child});
+
+  /// PPPL memakai breakpoint lg di halaman ini, bukan [batasDesktop].
+  static const double _batasDuaKolom = 1024;
 
   final Widget child;
 
@@ -19,102 +20,100 @@ class AuthLayout extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.latar,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, c) {
-            if (c.maxWidth >= _batasDuaKolom) return _desktop(context, c);
-            return _mobile(context);
-          },
+        child: Stack(
+          // Isi selebar layar supaya kartu berada di tengah.
+          fit: StackFit.expand,
+          children: [
+            LayoutBuilder(
+              builder: (context, c) => c.maxWidth >= _batasDuaKolom
+                  ? _lebar(c)
+                  : _sempit(c),
+            ),
+            // Kembali ke Landing.
+            if (Navigator.canPop(context))
+              const Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: EdgeInsets.all(8),
+                  child: BackButton(color: AppColors.primer),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _mobile(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (Navigator.canPop(context))
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackButton(),
-                ),
-              const LogoMarkir(height: 44),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
+  Widget _sempit(BoxConstraints c) {
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: c.maxHeight),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            const SizedBox(height: 56),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 448),
               child: Container(
                 width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
                 decoration: BoxDecoration(
                   color: AppColors.permukaan,
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(24)),
-                  border: const Border(
-                    top: BorderSide(color: AppColors.garis),
-                    left: BorderSide(color: AppColors.garis),
-                    right: BorderSide(color: AppColors.garis),
-                  ),
+                  border: Border.all(color: AppColors.garis),
                   boxShadow: bayanganKartu,
                 ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
-                  child: child,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(
+                      child: MunculNaik(
+                        tunda: Duration(milliseconds: 100),
+                        durasi: Duration(milliseconds: 600),
+                        child: LogoMarkir(height: 120),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    child,
+                  ],
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _desktop(BuildContext context, BoxConstraints c) {
-    final tinggi = (c.maxHeight - 48).clamp(480.0, 640.0);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1152),
-          child: SizedBox(
-            height: tinggi,
-            child: Row(
-              children: [
-                const Expanded(child: _PanelKiri()),
-                const SizedBox(width: 24),
-                SizedBox(
-                  width: 448,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.permukaan,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.garis),
-                      boxShadow: bayanganKartu,
-                    ),
+  Widget _lebar(BoxConstraints c) {
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: c.maxHeight),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1152),
+            child: Padding(
+              padding: const EdgeInsets.all(40),
+              child: Row(
+                children: [
+                  const Expanded(child: _PanelKiri()),
+                  const SizedBox(width: 48),
+                  Expanded(
                     child: Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Center(child: LogoMarkir(height: 44)),
-                            const SizedBox(height: 24),
-                            child,
-                          ],
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 448),
+                        child: KartuPutih(
+                          radius: 24,
+                          padding: const EdgeInsets.all(40),
+                          child: child,
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -128,45 +127,37 @@ class _PanelKiri extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
+    return Container(
+      height: 640,
+      padding: const EdgeInsets.all(40),
+      alignment: Alignment.bottomLeft,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        // Tanpa foto, gradasi PPPL di atas panel primer tampak primer penuh.
         color: AppColors.primer,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: LogoMarkir(height: 44, krem: true),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const MunculNaik(
+            tunda: Duration(milliseconds: 100),
+            durasi: Duration(milliseconds: 600),
+            child: LogoMarkir(height: 130, krem: true),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 384),
+            child: Text(
+              'Pesan slot parkir sebelum berangkat, datang tinggal scan.',
+              style: TextStyle(
+                color: AppColors.onPrimer.withValues(alpha: 0.9),
+                fontSize: 18,
+                height: 1.35,
               ),
             ),
-            Align(
-              alignment: Alignment.bottomLeft,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(32, 96, 32, 32),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xCC000000), Color(0x00000000)],
-                  ),
-                ),
-                child: const Text(
-                  'Pesan slot parkir sebelum berangkat, datang tinggal scan.',
-                  style: TextStyle(
-                    color: AppColors.onPrimer,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

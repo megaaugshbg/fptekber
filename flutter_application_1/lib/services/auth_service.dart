@@ -11,11 +11,19 @@ class AuthService {
     required String email,
     required String noTelp,
     required String password,
+    String? alamat,
+    String? jenisKelamin,
   }) async {
+    // alamat dan jenis_kelamin hanya disimpan sebagai metadata akun.
     await supabase.auth.signUp(
       email: email,
       password: password,
-      data: {'nama': nama, 'no_telp': noTelp},
+      data: {
+        'nama': nama,
+        'no_telp': noTelp,
+        'alamat': ?alamat,
+        'jenis_kelamin': ?jenisKelamin,
+      },
     );
   }
 

@@ -60,6 +60,7 @@ flutter:
 
   assets:
     - assets/images/logo-trim.png
+    - assets/images/mal/
 
   fonts:
     - family: Montserrat

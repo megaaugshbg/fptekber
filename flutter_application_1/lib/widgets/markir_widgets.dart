@@ -208,29 +208,3 @@ void pesanSnack(BuildContext context, String pesan) {
       ),
     );
 }
-
-// ---------- Validator ----------
-
-String? validasiWajib(String? v, String label) =>
-    (v == null || v.trim().isEmpty) ? '$label wajib diisi' : null;
-
-String? validasiEmail(String? v) {
-  if (v == null || v.trim().isEmpty) return 'Email wajib diisi';
-  final ok = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$').hasMatch(v.trim());
-  return ok ? null : 'Format email tidak valid';
-}
-
-String? validasiPassword(String? v) {
-  if (v == null || v.isEmpty) return 'Kata sandi wajib diisi';
-  if (v.length < 6) return 'Kata sandi minimal 6 karakter';
-  return null;
-}
-
-/// Nomor tanpa +62 dan tanpa 0 di depan, contoh 81234567890.
-String? validasiTelp(String? v) {
-  if (v == null || v.trim().isEmpty) return 'Nomor telepon wajib diisi';
-  if (!RegExp(r'^8\d{7,11}$').hasMatch(v.trim())) {
-    return 'Tanpa 0 di depan, contoh 81234567890';
-  }
-  return null;
-}

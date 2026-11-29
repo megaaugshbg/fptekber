@@ -48,6 +48,13 @@ class LokasiService {
     return hasil;
   }
 
+  /// Semua lokasi urut nama (hanya baca), untuk halaman depan.
+  /// Bisa kosong bila kebijakan akses menolak pengunjung belum login.
+  Future<List<Map<String, dynamic>>> daftarLokasi() async {
+    final data = await supabase.from('lokasi').select().order('nama');
+    return List<Map<String, dynamic>>.from(data);
+  }
+
   /// Denah slot satu lokasi, otomatis update saat ada yang memesan.
   /// Pakai di StreamBuilder.
   Stream<List<Map<String, dynamic>>> streamSlot(int lokasiId) {

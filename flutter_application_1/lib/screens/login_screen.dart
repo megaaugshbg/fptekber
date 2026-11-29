@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
-import '../services/format_pemesanan.dart';
+import '../services/validasi_akun.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_layout.dart';
+import '../widgets/form_akun.dart';
 import '../widgets/markir_widgets.dart';
 import 'registrasi_screen.dart';
 
@@ -20,7 +21,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _auth = AuthService();
 
-  bool _sembunyi = true;
   bool _loading = false;
   String? _error;
 
@@ -31,28 +31,19 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  /// Sapaan berdasarkan jam WIB.
-  String _sapaan() {
-    final jam = keWib(DateTime.now()).hour;
-    final waktu = jam < 11
-        ? 'pagi'
-        : jam < 15
-            ? 'siang'
-            : jam < 19
-                ? 'sore'
-                : 'malam';
-    return 'Halo! Selamat $waktu!';
+  void _hapusError(String _) {
+    if (_error != null) setState(() => _error = null);
   }
 
   Future<void> _masuk() async {
+    if (_loading) return;
+    setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    setState(() => _loading = true);
     try {
       await _auth.masuk(email: _email.text.trim(), password: _password.text);
-      // AuthGate di main.dart otomatis menampilkan Beranda saat sesi berubah.
+      // AuthGate sudah berganti ke Beranda; tutup layar di atasnya.
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) setState(() => _error = AuthService.pesanError(e));
     } finally {
@@ -65,82 +56,60 @@ class _LoginScreenState extends State<LoginScreen> {
     return AuthLayout(
       child: Form(
         key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _sapaan(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Masuk untuk mulai cari parkir.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.slate500),
-            ),
-            const SizedBox(height: 24),
-            if (_error != null) ...[
-              BannerPesan(_error!),
-              const SizedBox(height: 16),
-            ],
-            LabelField(
-              'Alamat email',
-              child: TextFormField(
+        child: AutofillGroup(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                sapaanWib(DateTime.now()),
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Masuk untuk mulai cari parkir.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: AppColors.slate500),
+              ),
+              const SizedBox(height: 32),
+              FieldAkun(
+                label: 'Alamat email',
+                hint: 'nama@email.com',
                 controller: _email,
+                autofocus: true,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(hintText: 'nama@email.com'),
-                validator: validasiEmail,
+                autofillHints: const [AutofillHints.email],
+                validator: cekEmail,
+                errorServer: _error,
+                onChanged: _hapusError,
               ),
-            ),
-            const SizedBox(height: 16),
-            LabelField(
-              'Password',
-              child: TextFormField(
+              const SizedBox(height: 16),
+              FieldAkun(
+                label: 'Password',
+                hint: 'Masukkan password',
                 controller: _password,
-                obscureText: _sembunyi,
-                onFieldSubmitted: (_) => _masuk(),
-                decoration: InputDecoration(
-                  hintText: 'Masukkan password',
-                  suffixIcon: IconButton(
-                    icon: Icon(_sembunyi
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined),
-                    onPressed: () => setState(() => _sembunyi = !_sembunyi),
-                  ),
-                ),
-                validator: validasiPassword,
+                password: true,
+                autofillHints: const [AutofillHints.password],
+                validator: cekPasswordMasuk,
+                onChanged: _hapusError,
+                terakhir: true,
+                onKirim: _masuk,
               ),
-            ),
-            const SizedBox(height: 24),
-            TombolUtama(label: 'Masuk', loading: _loading, onPressed: _masuk),
-            const SizedBox(height: 20),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text(
-                  'Belum punya akun? ',
-                  style: TextStyle(fontSize: 14, color: AppColors.slate500),
+              const SizedBox(height: 16),
+              TombolUtama(label: 'Masuk', loading: _loading, onPressed: _masuk),
+              const SizedBox(height: 24),
+              TautanAkun(
+                teks: 'Belum punya akun?',
+                tautan: 'Daftar',
+                onTap: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegistrasiScreen()),
                 ),
-                InkWell(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const RegistrasiScreen()),
-                  ),
-                  child: const Text(
-                    'Daftar',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -89,3 +89,23 @@ List<Map<String, dynamic>> urutkanSlot(List<Map<String, dynamic>> slot) {
       (a['kode_slot'] ?? '').toString(), (b['kode_slot'] ?? '').toString()));
   return hasil;
 }
+
+/// Nomor lantai satu slot, null bila datanya tidak ada.
+int? lantaiSlot(Map<String, dynamic> slot) {
+  final v = slot['lantai'];
+  if (v is num) return v.toInt();
+  if (v is String) return int.tryParse(v.trim());
+  return null;
+}
+
+/// Slot per lantai (urut nomor). Tanpa info lantai sama sekali hasilnya satu
+/// kelompok berkunci null.
+Map<int?, List<Map<String, dynamic>>> kelompokLantai(
+    List<Map<String, dynamic>> slot) {
+  if (slot.every((s) => lantaiSlot(s) == null)) return {null: slot};
+  final nomor = {for (final s in slot) lantaiSlot(s) ?? 1}.toList()..sort();
+  return {
+    for (final n in nomor)
+      n: slot.where((s) => (lantaiSlot(s) ?? 1) == n).toList(),
+  };
+}

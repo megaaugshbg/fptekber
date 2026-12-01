@@ -47,6 +47,11 @@ String labelStatus(String? s) {
   }
 }
 
+/// Label status di layar Konfirmasi dan Pembayaran: pesanan yang belum
+/// dibayar disebut "Terpesan".
+String labelStatusPesanan(String? s) =>
+    s == 'menunggu_bayar' ? 'Terpesan' : labelStatus(s);
+
 /// Nomor transaksi, mis. TRX-000042 (id pembayaran, 6 digit nol di depan).
 String nomorTransaksi(Object? idPembayaran) =>
     'TRX-${(idPembayaran ?? '').toString().padLeft(6, '0')}';

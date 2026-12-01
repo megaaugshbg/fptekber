@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'batas_bayar.dart';
 import 'data_pemesanan.dart';
 import 'supabase_config.dart';
 
@@ -12,6 +13,33 @@ class PemesananService {
   static const String _join =
       '*, slot(kode_slot, tipe, lokasi(nama, alamat, tarif_per_jam)), pembayaran(*)';
 
+  static Future<void>? _pembersihan;
+
+  /// Batalkan pesanan milik pengguna yang belum dibayar dan sudah lewat batas.
+  /// Gagal diam-diam; panggilan yang bersamaan berbagi satu proses.
+  Future<void> bersihkanLewatBatas() => _pembersihan ??= _bersihkan()
+      .timeout(const Duration(seconds: 8))
+      .catchError((Object _) {})
+      .whenComplete(() => _pembersihan = null);
+
+  Future<void> _bersihkan() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
+    final data = await supabase
+        .from('pemesanan')
+        .select('id, status, created_at')
+        .eq('user_id', uid)
+        .eq('status', 'menunggu_bayar');
+    final daftar = List<Map<String, dynamic>>.from(data);
+    for (final id in idPerluDibatalkan(daftar, DateTime.now())) {
+      try {
+        await batalkan(id);
+      } catch (_) {
+        // Sudah dibatalkan atau koneksi putus: dicoba lagi pada muat berikutnya.
+      }
+    }
+  }
+
   /// CREATE - pesan slot. Mengembalikan pemesanan berstatus menunggu_bayar.
   Future<Map<String, dynamic>> pesan(int slotId) async {
     final res = await supabase.rpc('pesan', params: {'p_slot_id': slotId});
@@ -21,6 +49,7 @@ class PemesananService {
   /// READ - satu pemesanan aktif (menunggu_bayar / dibayar / check_in)
   /// milik user yang login, atau null kalau tidak ada.
   Future<Map<String, dynamic>?> pesananAktif() async {
+    await bersihkanLewatBatas();
     return await supabase
         .from('pemesanan')
         .select(_join)
@@ -46,6 +75,7 @@ class PemesananService {
     int halaman = 0,
     int perHalaman = 10,
   }) async {
+    await bersihkanLewatBatas();
     final dari = halaman * perHalaman;
     final data = await supabase
         .from('pemesanan')

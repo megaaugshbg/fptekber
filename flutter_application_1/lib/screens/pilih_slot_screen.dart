@@ -2,52 +2,71 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/data_beranda.dart';
 import '../services/format_pemesanan.dart';
 import '../services/lokasi_service.dart';
 import '../services/pemesanan_service.dart';
+import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
+import '../widgets/denah_slot.dart';
 import '../widgets/kerangka_markir.dart';
+import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
-import 'konfirmasi_pesanan_screen.dart';
+import '../widgets/navbar_penuh.dart';
+import 'pembayaran_screen.dart';
 
-const _garisDenah = Color(0x38111178); // primer 22%
+const _pesanDiambil =
+    'Slot telah dipesan pengguna lain. Silakan pilih slot lain.';
 
 class PilihSlotScreen extends StatefulWidget {
-  const PilihSlotScreen({super.key, required this.lokasi});
+  const PilihSlotScreen({
+    super.key,
+    required this.lokasi,
+    this.aliranSlot,
+    this.pesan,
+    this.sekarang,
+  });
 
   /// Satu baris dari LokasiService.cariLokasi (id, nama, alamat, tarif_per_jam).
   final Map<String, dynamic> lokasi;
+
+  /// Sumber data dan jam; bawaan layanan asli (diganti saat uji).
+  final Stream<List<Map<String, dynamic>>>? aliranSlot;
+  final Future<Map<String, dynamic>> Function(int slotId)? pesan;
+  final DateTime Function()? sekarang;
 
   @override
   State<PilihSlotScreen> createState() => _PilihSlotScreenState();
 }
 
 class _PilihSlotScreenState extends State<PilihSlotScreen> {
-  final _pemesanan = PemesananService();
   StreamSubscription<List<Map<String, dynamic>>>? _sub;
 
   List<Map<String, dynamic>>? _slot; // null = belum ada data
   Object? _errorStream;
   int? _dipilih; // id slot
+  int _lantai = 0; // urutan lantai yang tampil
   String? _error;
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    final id = (widget.lokasi['id'] as num).toInt();
-    _sub = LokasiService().streamSlot(id).listen(
+    final aliran = widget.aliranSlot ??
+        LokasiService().streamSlot((widget.lokasi['id'] as num).toInt());
+    _sub = aliran.listen(
       (rows) {
         if (!mounted) return;
         setState(() {
           _slot = rows;
           _errorStream = null;
           // Slot yang dipilih direbut orang lain → batalkan pilihan.
-          if (_dipilih != null) {
+          // Selama memesan, perubahan status berasal dari pesanan sendiri.
+          if (_dipilih != null && !_loading) {
             final s = rows.where((r) => r['id'] == _dipilih);
             if (s.isEmpty || s.first['status'] != 'tersedia') {
               _dipilih = null;
-              _error = 'Slot telah dipesan pengguna lain. Silakan pilih slot lain.';
+              _error = _pesanDiambil;
             }
           }
         });
@@ -66,12 +85,10 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
 
   bool _tersedia(Map<String, dynamic> s) => s['status'] == 'tersedia';
 
-  void _pilih(Map<String, dynamic> s) {
-    setState(() {
-      _error = null;
-      _dipilih = _dipilih == s['id'] ? null : (s['id'] as num).toInt();
-    });
-  }
+  void _pilih(int id) => setState(() {
+        _error = null;
+        _dipilih = id;
+      });
 
   Future<void> _pesan() async {
     final id = _dipilih;
@@ -81,13 +98,12 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       _error = null;
     });
     try {
-      final hasil = await _pemesanan.pesan(id);
+      final hasil = await (widget.pesan ?? PemesananService().pesan)(id);
+      segarkanData();
       if (!mounted) return;
       await Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => KonfirmasiPesananScreen(pemesanan: hasil),
-        ),
+        MaterialPageRoute(builder: (_) => PembayaranScreen(pemesanan: hasil)),
       );
     } catch (e) {
       if (!mounted) return;
@@ -99,84 +115,77 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
     }
   }
 
+  void _keBeranda() => kembaliKeKerangka(context, 0);
+
+  String get _nama => (widget.lokasi['nama'] as String?) ?? '-';
+
+  /// Keterangan tutup dari jam operasional, null bila buka atau tanpa data.
+  String? get _tutup => keteranganTutup(
+      widget.lokasi, (widget.sekarang ?? DateTime.now)());
+
   @override
   Widget build(BuildContext context) {
     final lebar = MediaQuery.sizeOf(context).width;
     final desktop = lebar >= batasDesktop;
     final dua = lebar >= 1024;
-    final nama = (widget.lokasi['nama'] as String?) ?? '-';
     final alamat = (widget.lokasi['alamat'] as String?) ?? '';
+    final tutup = _tutup;
 
     final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextButton.icon(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.chevron_left_rounded),
-          label: const Text('Kembali'),
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-        ),
+        TombolKembali('Kembali', onPressed: _keBeranda),
         const SizedBox(height: 4),
         Text('Pilih Slot Parkir',
             style: TextStyle(
-                fontSize: dua ? 30 : 24, fontWeight: FontWeight.w700)),
+                fontSize: desktop ? 30 : 24, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text('$nama · $alamat',
+        Text('$_nama · $alamat',
             style:
                 const TextStyle(fontSize: 14, color: AppColors.slate500)),
-        const SizedBox(height: 16),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          BannerPesan(_error!),
+        ],
+        if (tutup != null) ...[
+          const SizedBox(height: 16),
+          _bannerTutup(tutup),
+        ],
+        const SizedBox(height: 20),
       ],
     );
-
-    final denah = _kolomDenah(desktop);
-    final ringkasan = _ringkasan();
 
     return Scaffold(
       body: Column(
         children: [
-          const NavbarAtas(),
+          const NavbarPenuh(),
           Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1152),
-                child: dua
-                    ? Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(desktop ? 24 : 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1104),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      if (dua)
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            header,
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: SingleChildScrollView(child: denah),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  // Panel ringkasan tetap di tempat (sticky).
-                                  SizedBox(
-                                    width: 380,
-                                    child: SingleChildScrollView(
-                                        child: ringkasan),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            Expanded(child: _kartuDenah(desktop)),
+                            const SizedBox(width: 24),
+                            SizedBox(width: 380, child: _ringkasan(desktop)),
                           ],
-                        ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          header,
-                          denah,
-                          const SizedBox(height: 16),
-                          ringkasan,
-                          const SizedBox(height: 16),
-                        ],
-                      ),
+                        )
+                      else ...[
+                        _kartuDenah(desktop),
+                        const SizedBox(height: 24),
+                        _ringkasan(desktop),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -184,48 +193,113 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
       ),
       bottomNavigationBar: desktop
           ? null
-          : NavBawah(
-              index: 0,
-              onTap: (i) {
-                tabAktif.value = i;
-                Navigator.of(context).popUntil((r) => r.isFirst);
-              },
+          : NavBawah(index: 0, onTap: (i) => kembaliKeKerangka(context, i)),
+    );
+  }
+
+  Widget _bannerTutup(String keterangan) {
+    const awalan = 'Buka pukul ';
+    final lanjutan = keterangan.startsWith(awalan)
+        ? 'Pemesanan dibuka pukul ${keterangan.substring(awalan.length)}.'
+        : '$keterangan.';
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.primerSoft,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.garis),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.schedule_rounded,
+                size: 20, color: AppColors.primer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('Lokasi parkir sedang tutup. $lanjutan',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w500)),
             ),
+          ],
+        ),
+      ),
     );
   }
 
   // ---------- Denah ----------
 
-  Widget _kolomDenah(bool desktop) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_error != null) ...[
-          BannerPesan(_error!),
-          const SizedBox(height: 12),
-        ],
-        KartuPutih(
-          radius: 24,
-          padding: EdgeInsets.all(desktop ? 24 : 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _legenda(),
-              const SizedBox(height: 20),
-              _denah(desktop),
-              const SizedBox(height: 16),
-              Text(
-                '↓ Pintu Masuk',
+  Widget _kartuDenah(bool desktop) {
+    final slot = _slot;
+    final lantai = slot == null || slot.isEmpty ? null : kelompokLantai(slot);
+    final nomor = lantai?.keys.toList() ?? const <int?>[];
+    final urutan = nomor.isEmpty ? 0 : _lantai.clamp(0, nomor.length - 1);
+
+    return KartuPutih(
+      radius: 24,
+      padding: EdgeInsets.all(desktop ? 28 : 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (nomor.isNotEmpty && nomor.first != null) ...[
+            _navigasiLantai(nomor, urutan),
+            const SizedBox(height: 4),
+            Text(_nama,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primer.withValues(alpha: 0.7),
-                ),
-              ),
-            ],
+                style: const TextStyle(
+                    fontSize: 14, color: AppColors.slate500)),
+            const SizedBox(height: 14),
+          ],
+          _legenda(),
+          const SizedBox(height: 20),
+          _isiDenah(lantai == null ? null : lantai[nomor[urutan]]!),
+        ],
+      ),
+    );
+  }
+
+  Widget _navigasiLantai(List<int?> nomor, int urutan) {
+    final sempit = MediaQuery.sizeOf(context).width <= 640;
+    Widget tombol(IconData ikon, String label, int tujuan) {
+      final aktif = tujuan >= 0 && tujuan < nomor.length;
+      return Opacity(
+        opacity: aktif ? 1 : 0.5,
+        child: IconButton(
+          tooltip: label,
+          onPressed: aktif ? () => setState(() => _lantai = tujuan) : null,
+          icon: Icon(ikon),
+          style: IconButton.styleFrom(
+            fixedSize: const Size(42, 42),
+            backgroundColor: AppColors.primer,
+            foregroundColor: AppColors.onPrimer,
+            disabledBackgroundColor: AppColors.permukaanAlt,
+            disabledForegroundColor: AppColors.primer,
           ),
         ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        tombol(Icons.chevron_left_rounded, 'Lantai sebelumnya', urutan - 1),
+        SizedBox(width: sempit ? 12 : 24),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: sempit ? 130 : 160),
+            child: Semantics(
+              liveRegion: true,
+              child: Text('Lantai ${nomor[urutan]}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: sempit ? 22 : 28,
+                      fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+        SizedBox(width: sempit ? 12 : 24),
+        tombol(Icons.chevron_right_rounded, 'Lantai berikutnya', urutan + 1),
       ],
     );
   }
@@ -236,21 +310,24 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 16,
-              height: 16,
+              width: 14,
+              height: 14,
               decoration: BoxDecoration(
                 color: isi,
-                borderRadius: BorderRadius.circular(4),
-                border: garis == null ? null : Border.all(color: garis),
+                borderRadius: BorderRadius.circular(2),
+                border:
+                    garis == null ? null : Border.all(color: garis, width: 1.5),
               ),
             ),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 13)),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 14, color: AppColors.slate500)),
           ],
         );
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 16,
+      spacing: 20,
       runSpacing: 8,
       children: [
         item(AppColors.slate500, null, 'Terisi'),
@@ -260,183 +337,72 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
     );
   }
 
-  Widget _denah(bool desktop) {
+  /// [slot] null = belum ada data atau lokasi tanpa slot.
+  Widget _isiDenah(List<Map<String, dynamic>>? slot) {
     if (_errorStream != null && _slot == null) {
       return const BannerPesan('Denah slot gagal dimuat. Silakan coba lagi.');
     }
-    final slot = _slot;
-    if (slot == null) {
+    if (_slot == null) {
       return const Padding(
         padding: EdgeInsets.all(32),
         child: Center(child: CircularProgressIndicator()),
       );
     }
-    if (slot.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Belum ada slot di lokasi ini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.slate500)),
-      );
-    }
 
-    final urut = urutkanSlot(slot);
-    final tengah = (urut.length / 2).ceil();
-    final kiri = urut.sublist(0, tengah);
-    final kanan = urut.sublist(tengah);
-    final tinggi = desktop ? 104.0 : 84.0;
-
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: _garisDenah, width: 2)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Column(
-                children: [
-                  for (final s in kiri) _bay(s, tinggi, kiri: true),
-                ],
-              ),
-            ),
-            SizedBox(
-              width: desktop ? 90 : 40,
-              child: const GarisVertikalPutus(),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  for (final s in kanan) _bay(s, tinggi, kiri: false),
-                  // Jaga tinggi jika kolom kanan lebih pendek.
-                  if (kanan.length < kiri.length) SizedBox(height: tinggi),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final ringkas = MediaQuery.sizeOf(context).width <= 640;
+    final pudar = TextStyle(
+      fontSize: 14,
+      height: 1.5,
+      color: AppColors.primer.withValues(alpha: 0.7),
     );
-  }
-
-  Widget _bay(Map<String, dynamic> s, double tinggi, {required bool kiri}) {
-    final terisi = !_tersedia(s);
-    final dipilih = _dipilih == s['id'];
-    final kode = (s['kode_slot'] ?? '').toString();
-
-    final sisiLuar = kiri
-        ? const Border(
-            left: BorderSide(color: _garisDenah, width: 2),
-            bottom: BorderSide(color: _garisDenah, width: 2),
-          )
-        : const Border(
-            right: BorderSide(color: _garisDenah, width: 2),
-            bottom: BorderSide(color: _garisDenah, width: 2),
-          );
-
-    Widget isi = Stack(
-      children: [
-        if (terisi)
-          Center(
-            child: Transform.flip(
-              flipX: !kiri,
-              child: const Icon(Icons.directions_car_filled,
-                  size: 40, color: AppColors.slate500),
-            ),
-          ),
-        if (dipilih)
-          Center(
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey('mobil-${s['id']}'),
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 450),
-              curve: Curves.easeOut,
-              builder: (context, t, child) => Opacity(
-                opacity: t,
-                child: Transform.translate(
-                  offset: Offset(0, (1 - t) * -28),
-                  child: child,
-                ),
-              ),
-              child: Transform.flip(
-                flipX: !kiri,
-                child: const Icon(Icons.directions_car_filled,
-                    size: 40, color: AppColors.primer),
-              ),
-            ),
-          ),
-        Positioned(
-          bottom: 6,
-          left: kiri ? 10 : null,
-          right: kiri ? null : 10,
-          child: Opacity(
-            opacity: terisi ? 0.45 : 1,
-            child: Text(
-              dipilih ? '$kode · Terpilih' : kode,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primer,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-
     return Container(
-      height: tinggi,
+      padding: ringkas
+          ? const EdgeInsets.fromLTRB(10, 14, 10, 10)
+          : const EdgeInsets.fromLTRB(22, 26, 22, 18),
       decoration: BoxDecoration(
-        border: sisiLuar,
-        color: dipilih ? AppColors.primerSoft : null,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.garis),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: terisi ? null : () => _pilih(s),
-          hoverColor: AppColors.primerSoft,
-          highlightColor: AppColors.primerSoft,
-          child: isi,
-        ),
-      ),
+      child: slot == null
+          ? Text('Tidak ada slot parkir yang tersedia.',
+              textAlign: TextAlign.center, style: pudar)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DenahSlot(slot: slot, dipilih: _dipilih, onPilih: _pilih),
+                const SizedBox(height: 18),
+                Text('↓\nPintu Masuk',
+                    textAlign: TextAlign.center, style: pudar),
+              ],
+            ),
     );
   }
 
   // ---------- Ringkasan ----------
 
-  Widget _ringkasan() {
+  Widget _ringkasan(bool desktop) {
     final tarif = widget.lokasi['tarif_per_jam'] as num?;
     final tersedia = _slot?.where(_tersedia).length;
-    final kodeDipilih = _slot
-        ?.where((s) => s['id'] == _dipilih)
-        .map((s) => (s['kode_slot'] ?? '').toString())
-        .firstOrNull;
+    final pilihan = _slot?.where((s) => s['id'] == _dipilih).firstOrNull;
+    final tutup = _tutup != null;
 
-    Widget baris(String label, String nilai) => Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.garis)),
-          ),
-          child: Row(
-            children: [
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 14, color: AppColors.slate500)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(nilai,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w500)),
-              ),
-            ],
-          ),
-        );
+    String? slotDipilih;
+    if (pilihan != null) {
+      final kode = (pilihan['kode_slot'] ?? '').toString();
+      final lantai = lantaiSlot(pilihan);
+      slotDipilih = lantai == null ? kode : '$kode (Lantai $lantai)';
+    }
+
+    final baris = [
+      ('Tempat', _nama),
+      ('Tipe parkir', 'Normal'),
+      ('Slot tersedia', tersedia?.toString() ?? '-'),
+      if (slotDipilih != null) ('Slot dipilih', slotDipilih),
+    ];
 
     return KartuPutih(
       radius: 24,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(desktop ? 28 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -444,7 +410,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
             alignment: Alignment.centerLeft,
             child: Container(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               decoration: BoxDecoration(
                 color: AppColors.primer,
                 borderRadius: BorderRadius.circular(999),
@@ -452,36 +418,68 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
               child: const Text(
                 'Ringkasan Pesanan',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.onPrimer,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          baris('Tempat', (widget.lokasi['nama'] as String?) ?? '-'),
-          baris('Tipe parkir', 'Normal'),
-          baris('Slot tersedia', tersedia?.toString() ?? '-'),
-          if (kodeDipilih != null) baris('Slot dipilih', kodeDipilih),
           const SizedBox(height: 16),
-          const Text('Tarif parkir',
-              style: TextStyle(fontSize: 14, color: AppColors.slate500)),
-          const SizedBox(height: 2),
-          Text(
-            tarif == null ? '-' : '${formatRupiah(tarif)} / jam',
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+          for (var i = 0; i < baris.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                border: i == 0
+                    ? null
+                    : const Border(top: BorderSide(color: AppColors.garis)),
+              ),
+              child: Row(
+                children: [
+                  Text(baris[i].$1,
+                      style: const TextStyle(
+                          fontSize: 14, color: AppColors.slate500)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(baris[i].$2,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              const Text('Tarif parkir',
+                  style: TextStyle(color: AppColors.slate500)),
+              Text(
+                tarif == null ? '-' : '${formatRupiah(tarif)} / jam',
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           TombolUtama(
             label: 'Pesan Slot',
             loading: _loading,
-            onPressed: _dipilih == null ? null : _pesan,
+            onPressed: _dipilih == null || tutup ? null : _pesan,
           ),
-          const SizedBox(height: 10),
+          if (tutup) ...[
+            const SizedBox(height: 8),
+            const Text('Lokasi sedang tutup',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ],
+          const SizedBox(height: 12),
           TombolOutline(
             label: 'Batal',
-            onPressed: _loading ? null : () => Navigator.pop(context),
+            onPressed: _loading ? null : _keBeranda,
           ),
         ],
       ),

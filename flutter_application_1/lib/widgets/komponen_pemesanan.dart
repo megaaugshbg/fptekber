@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../services/batas_bayar.dart';
+import '../services/data_pemesanan.dart';
+import '../services/format_pemesanan.dart';
 import '../services/pemesanan_service.dart';
+import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
 import 'kerangka_markir.dart';
 import 'markir_widgets.dart';
@@ -18,10 +24,16 @@ void kembaliKeKerangka(BuildContext context, [int tab = 0]) {
 /// Kerangka layar alur booking: navbar atas, isi di tengah (maks 448),
 /// navigasi bawah di HP.
 class KerangkaLayarBooking extends StatelessWidget {
-  const KerangkaLayarBooking({super.key, required this.child, this.navIndex = 1});
+  const KerangkaLayarBooking({
+    super.key,
+    required this.child,
+    this.navIndex = 1,
+    this.navbar = const NavbarAtas(),
+  });
 
   final Widget child;
   final int navIndex;
+  final Widget navbar;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +41,7 @@ class KerangkaLayarBooking extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: [
-          const NavbarAtas(),
+          navbar,
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
@@ -266,7 +278,11 @@ class MuatPemesanan extends StatefulWidget {
     required this.builder,
     this.awal,
     this.paksa = false,
+    this.muat,
   });
+
+  /// Sumber data; bawaan layanan asli (diganti saat uji).
+  final Future<Map<String, dynamic>> Function(int id)? muat;
 
   final int id;
   final Map<String, dynamic>? awal;
@@ -290,7 +306,7 @@ class _MuatPemesananState extends State<MuatPemesanan> {
     final a = widget.awal;
     _data = (!widget.paksa && a != null && a['slot'] is Map)
         ? Future.value(a)
-        : PemesananService().detail(widget.id);
+        : (widget.muat ?? PemesananService().detail)(widget.id);
   }
 
   @override
@@ -318,6 +334,129 @@ class _MuatPemesananState extends State<MuatPemesanan> {
         }
         return widget.builder(context, snap.data!);
       },
+    );
+  }
+}
+
+/// Baris rincian pesanan: lokasi, alamat, tipe, slot, tarif.
+List<BarisInfo> barisPesanan(Map<String, dynamic> p) {
+  final tarif = tarifPerJamDari(p);
+  return [
+    BarisInfo.teks('Lokasi', namaLokasiDari(p), tebal: true),
+    BarisInfo.teks('Alamat', alamatLokasiDari(p)),
+    BarisInfo.teks('Tipe slot', 'Normal'),
+    BarisInfo.teks('Slot', kodeSlotDari(p), tebal: true),
+    BarisInfo.teks(
+        'Tarif parkir', tarif == null ? '-' : '${formatRupiah(tarif)}/jam'),
+  ];
+}
+
+/// Tombol sekunder berborder garis tipis.
+class TombolGaris extends StatelessWidget {
+  const TombolGaris({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: AppColors.garis),
+        ),
+        child: Text(label, textAlign: TextAlign.center),
+      );
+}
+
+/// Dua tombol: berjajar pada layar 640 ke atas, bertumpuk di bawahnya.
+class DuaTombol extends StatelessWidget {
+  const DuaTombol({super.key, required this.utama, required this.kedua});
+
+  final Widget utama;
+  final Widget kedua;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width >= 640) {
+      // Jarak dalam dirapatkan supaya label panjang tetap satu baris.
+      const rapat = WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 8));
+      final tema = Theme.of(context);
+      return Theme(
+        data: tema.copyWith(
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: tema.elevatedButtonTheme.style?.copyWith(padding: rapat),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: tema.outlinedButtonTheme.style?.copyWith(padding: rapat),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: utama),
+            const SizedBox(width: 8),
+            Expanded(child: kedua),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [utama, const SizedBox(height: 8), kedua],
+    );
+  }
+}
+
+/// Teks sisa waktu bayar yang berjalan tiap detik. Saat habis di depan mata,
+/// data dimuat ulang satu kali.
+class SisaWaktuBayar extends StatefulWidget {
+  const SisaWaktuBayar({super.key, required this.pemesanan, this.sekarang});
+
+  final Map<String, dynamic> pemesanan;
+  final DateTime Function()? sekarang;
+
+  @override
+  State<SisaWaktuBayar> createState() => _SisaWaktuBayarState();
+}
+
+class _SisaWaktuBayarState extends State<SisaWaktuBayar> {
+  Timer? _timer;
+
+  Duration? get _sisa =>
+      sisaBayar(widget.pemesanan, (widget.sekarang ?? DateTime.now)());
+
+  @override
+  void initState() {
+    super.initState();
+    final sisa = _sisa;
+    if (sisa == null || sisa == Duration.zero) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      final habis = _sisa == Duration.zero;
+      if (habis) t.cancel();
+      setState(() {});
+      if (habis) segarkanData();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sisa = _sisa;
+    if (sisa == null) return const SizedBox.shrink();
+    return Text(
+      sisa == Duration.zero
+          ? 'Waktu pembayaran habis'
+          : 'Sisa waktu bayar ${formatHitungMundur(sisa)}',
+      style: const TextStyle(
+        fontSize: 12,
+        color: AppColors.slate500,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../widgets/beranda/hero_beranda.dart';
 import '../widgets/beranda/kartu_pencarian.dart';
 import '../widgets/beranda/riwayat_terakhir.dart';
 import '../widgets/kerangka_markir.dart';
+import '../widgets/komponen_pemesanan.dart' show SisaWaktuBayar;
 import '../widgets/markir_widgets.dart';
 import 'check_in_screen.dart';
 import 'konfirmasi_pesanan_screen.dart';
@@ -354,15 +355,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     const Icon(Icons.confirmation_number_outlined, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(children: [
-                          const TextSpan(text: 'Kamu punya pesanan aktif '),
-                          TextSpan(
-                            text: kodePesanan(p),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(children: [
+                              const TextSpan(text: 'Kamu punya pesanan aktif '),
+                              TextSpan(
+                                text: kodePesanan(p),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ]),
+                            style: const TextStyle(fontSize: 14),
                           ),
-                        ]),
-                        style: const TextStyle(fontSize: 14),
+                          if (p['status'] == 'menunggu_bayar')
+                            SisaWaktuBayar(
+                                key: ValueKey(p['id']), pemesanan: p),
+                        ],
                       ),
                     ),
                     const Icon(Icons.chevron_right_rounded),

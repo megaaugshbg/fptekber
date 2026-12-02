@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../services/data_pemesanan.dart';
 import '../services/format_pemesanan.dart';
-import '../services/pemesanan_service.dart';
-import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
 import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
 import 'riwayat_screen.dart' show BadgeStatusRiwayat;
 
 /// Detail satu riwayat booking.
-/// Selesai: struk parkir lengkap. Dibatalkan: rincian pesanan + hapus.
+/// Selesai: struk parkir lengkap. Dibatalkan: rincian pesanan.
 class RiwayatDetailScreen extends StatelessWidget {
   const RiwayatDetailScreen({super.key, required this.pemesanan});
 
@@ -39,47 +37,8 @@ class _Isi extends StatefulWidget {
 }
 
 class _IsiState extends State<_Isi> {
-  bool _menghapus = false;
-
   Map<String, dynamic> get _p => widget.data;
   bool get _selesai => _p['status'] == 'selesai';
-
-  Future<void> _hapus() async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus dari riwayat?'),
-        content: Text(
-          'Booking ${kodePesanan(_p)} akan dihapus permanen dari riwayatmu.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.merah),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (yakin != true || !mounted) return;
-
-    setState(() => _menghapus = true);
-    try {
-      await PemesananService().hapus((_p['id'] as num).toInt());
-      segarkanData();
-      if (!mounted) return;
-      pesanSnack(context, 'Riwayat ${kodePesanan(_p)} dihapus.');
-      Navigator.pop(context);
-    } catch (e) {
-      if (mounted) pesanSnack(context, PemesananService.pesanError(e));
-    } finally {
-      if (mounted) setState(() => _menghapus = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -103,24 +62,6 @@ class _IsiState extends State<_Isi> {
         const SizedBox(height: 16),
         if (_selesai) ..._struk() else ..._dibatalkan(),
         const SizedBox(height: 24),
-        if (!_selesai) ...[
-          OutlinedButton.icon(
-            onPressed: _menghapus ? null : _hapus,
-            icon: _menghapus
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.delete_outline_rounded),
-            label: const Text('Hapus dari riwayat'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.merah,
-              side: const BorderSide(color: AppColors.merah200, width: 2),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         TombolUtama(
           label: 'Kembali ke daftar',
           onPressed: () => Navigator.pop(context),

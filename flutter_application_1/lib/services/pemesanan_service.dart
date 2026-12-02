@@ -68,22 +68,38 @@ class PemesananService {
     return List<Map<String, dynamic>>.from(data);
   }
 
-    /// READ - Riwayat Booking (selesai / dibatalkan), terbaru di atas,
+  /// READ - Riwayat Booking (selesai / dibatalkan), terbaru di atas,
   /// per halaman. [status] null = semua, atau 'selesai' / 'dibatalkan'.
   Future<List<Map<String, dynamic>>> daftarRiwayat({
     String? status,
     int halaman = 0,
     int perHalaman = 10,
   }) async {
+    final hasil = await halamanRiwayat(
+      status: status,
+      halaman: halaman,
+      perHalaman: perHalaman,
+    );
+    return hasil.data;
+  }
+
+  /// Seperti [daftarRiwayat], ditambah jumlah seluruh riwayat dengan filter
+  /// yang sama (dihitung server, daftar tidak dimuat penuh).
+  Future<({List<Map<String, dynamic>> data, int total})> halamanRiwayat({
+    String? status,
+    int halaman = 0,
+    int perHalaman = 10,
+  }) async {
     await bersihkanLewatBatas();
     final dari = halaman * perHalaman;
-    final data = await supabase
+    final res = await supabase
         .from('pemesanan')
         .select(_join)
         .inFilter('status', status == null ? statusRiwayat : [status])
         .order('id', ascending: false)
-        .range(dari, dari + perHalaman - 1);
-    return List<Map<String, dynamic>>.from(data);
+        .range(dari, dari + perHalaman - 1)
+        .count(CountOption.exact);
+    return (data: List<Map<String, dynamic>>.from(res.data), total: res.count);
   }
 
   /// READ - detail satu pemesanan.
@@ -111,15 +127,6 @@ class PemesananService {
   Future<Map<String, dynamic>> batalkan(int id) async {
     final res = await supabase.rpc('batalkan', params: {'p_pemesanan_id': id});
     return Map<String, dynamic>.from(res as Map);
-  }
-
-  /// DELETE - hapus dari riwayat, hanya untuk yang berstatus dibatalkan.
-  /// RLS menolak tanpa error, jadi hasil kosong berarti tidak terhapus.
-  Future<void> hapus(int id) async {
-    final hasil = await supabase.from('pemesanan').delete().eq('id', id).select();
-    if (hasil.isEmpty) {
-      throw Exception('Hanya riwayat yang dibatalkan yang dapat dihapus.');
-    }
   }
 
   /// Bayar (simulasi). Durasi 1 sampai 6 jam, total = tarif x durasi

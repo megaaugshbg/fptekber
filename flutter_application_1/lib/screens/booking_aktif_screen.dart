@@ -6,6 +6,7 @@ import '../services/pemesanan_service.dart';
 import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
 import '../widgets/kerangka_markir.dart';
+import '../widgets/komponen_checkin.dart';
 import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
 import 'check_in_screen.dart';
@@ -173,43 +174,26 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        KartuPutih(
-          radius: 24,
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              Text(kodeSlotDari(p),
-                  style: const TextStyle(
-                      fontSize: 64, fontWeight: FontWeight.w800, height: 1.1)),
-              const SizedBox(height: 4),
-              Text(kodePesanan(p),
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(namaLokasiDari(p),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text('Normal · masuk ${tampilWib(waktuCheckIn(p))}',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.slate500)),
-              const SizedBox(height: 10),
-              const PilStatus('Sedang parkir'),
-              const SizedBox(height: 16),
-              const Divider(),
-              BarisInfo.teks('Waktu masuk', tampilWib(waktuCheckIn(p))),
-              BarisInfo.teks(
-                'Dibayar',
-                dibayar == null
-                    ? '-'
-                    : '${formatRupiah(dibayar)} (${teksJam(jam)})',
-                terakhir: true,
-              ),
-            ],
-          ),
+        KartuSlotRingkas(
+          slot: kodeSlotDari(p),
+          atas: kodePesanan(p),
+          pil: const PilStatus('Sedang parkir'),
+          judul: namaLokasiDari(p),
+          sub: '${tipeSlotDari(p)} · masuk ${tampilWib(waktuCheckIn(p))}',
         ),
+        const SizedBox(height: 20),
+        KartuBaris(barisRincianPesanan(
+          p,
+          tambahan: [
+            BarisInfo.teks('Waktu masuk', tampilWib(waktuCheckIn(p))),
+            BarisInfo.teks(
+              'Dibayar',
+              dibayar == null
+                  ? '-'
+                  : '${formatRupiah(dibayar)} (${teksJam(jam)})',
+            ),
+          ],
+        )),
         const SizedBox(height: 20),
         TombolUtama(
           label: 'Parkir Berlangsung',

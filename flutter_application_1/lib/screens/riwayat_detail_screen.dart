@@ -7,7 +7,6 @@ import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
 import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
-import 'check_out_berhasil_screen.dart' show ringkasDurasi;
 import 'riwayat_screen.dart' show BadgeStatusRiwayat;
 
 /// Detail satu riwayat booking.

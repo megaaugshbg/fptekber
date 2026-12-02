@@ -52,6 +52,20 @@ String labelStatus(String? s) {
 String labelStatusPesanan(String? s) =>
     s == 'menunggu_bayar' ? 'Terpesan' : labelStatus(s);
 
+/// Label status di alur check-in dan check-out.
+String labelStatusAlur(String? s) {
+  switch (s) {
+    case 'menunggu_bayar':
+      return 'Terpesan';
+    case 'dibayar':
+      return 'Sudah dibayar';
+    case 'check_in':
+      return 'Sudah check in';
+    default:
+      return labelStatus(s);
+  }
+}
+
 /// Nomor transaksi, mis. TRX-000042 (id pembayaran, 6 digit nol di depan).
 String nomorTransaksi(Object? idPembayaran) =>
     'TRX-${(idPembayaran ?? '').toString().padLeft(6, '0')}';
@@ -177,6 +191,19 @@ int? durasiDibayar(Map<String, dynamic> p) {
     return (jumlah / tarif).round();
   }
   return null;
+}
+
+/// Durasi aktual dan kelebihan jam untuk pemesanan yang sudah check-out.
+({int? aktual, int lebih}) ringkasDurasi(Map<String, dynamic> p) {
+  final masuk = waktuCheckIn(p);
+  final keluar = waktuCheckOut(p);
+  if (masuk == null || keluar == null) return (aktual: null, lebih: 0);
+  final aktual = hitungDurasiAktual(masuk, keluar);
+  final dibayar = durasiDibayar(p);
+  return (
+    aktual: aktual,
+    lebih: dibayar == null ? 0 : melebihiJam(aktual, dibayar),
+  );
 }
 
 /// "N jam" atau "-".

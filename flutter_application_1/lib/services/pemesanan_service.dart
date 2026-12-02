@@ -155,12 +155,16 @@ class PemesananService {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  /// Gagal karena koneksi (bukan karena data), jadi aman diulang.
+  static bool errorKoneksi(Object e) =>
+      e is SocketException ||
+      e is TimeoutException ||
+      e.runtimeType.toString() == 'ClientException';
+
   /// Pesan error untuk SnackBar. Pesan dari database sudah berbahasa Indonesia.
   static String pesanError(Object e) {
     if (e is PostgrestException) return e.message;
-    if (e is SocketException ||
-        e is TimeoutException ||
-        e.runtimeType.toString() == 'ClientException') {
+    if (errorKoneksi(e)) {
       return 'Koneksi terputus. Silakan coba lagi.';
     }
     if (e is ArgumentError) return e.message.toString();

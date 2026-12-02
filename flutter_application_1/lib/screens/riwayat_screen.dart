@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/data_pemesanan.dart';
 import '../services/format_pemesanan.dart';
+import '../services/paginasi.dart';
 import '../services/pemesanan_service.dart';
 import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
@@ -12,8 +13,8 @@ import 'booking_screen.dart';
 import 'riwayat_detail_screen.dart';
 
 /// Riwayat Booking: pesanan milik pengguna yang sudah selesai atau dibatalkan.
-/// Sama dengan halaman riwayat PPPL: filter status, 10 per halaman,
-/// tap item untuk melihat detail.
+/// Sama dengan halaman riwayat PPPL: filter status, 10 per halaman
+/// (Sebelumnya / Berikutnya), tap item untuk melihat detail.
 class RiwayatScreen extends StatefulWidget {
   const RiwayatScreen({super.key, this.kepala});
 
@@ -29,66 +30,61 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
   /// null = semua, 'selesai', atau 'dibatalkan'.
   String? _filter;
-  final List<Map<String, dynamic>> _data = [];
+  List<Map<String, dynamic>> _data = [];
   int _halaman = 0;
-  bool _habis = false;
+  int _total = 0;
   bool _memuat = false;
   Object? _error;
 
   @override
   void initState() {
     super.initState();
-    _muatUlang();
-    versiData.addListener(_muatUlang);
+    _muatHalaman(0);
+    versiData.addListener(_segarkan);
     subTabBooking.addListener(_saatSubTabBerubah);
   }
 
   @override
   void dispose() {
-    versiData.removeListener(_muatUlang);
+    versiData.removeListener(_segarkan);
     subTabBooking.removeListener(_saatSubTabBerubah);
     super.dispose();
   }
 
   void _saatSubTabBerubah() {
-    if (subTabBooking.value == 1) _muatUlang();
+    if (subTabBooking.value == 1) _segarkan();
   }
 
-  /// Naik setiap kali daftar dimuat ulang, supaya hasil permintaan lama
+  /// Naik setiap kali ada permintaan baru, supaya hasil permintaan lama
   /// (mis. filter sebelumnya) diabaikan.
   int _token = 0;
 
-  Future<void> _muatUlang() async {
-    if (!mounted) return;
-    _token++;
-    setState(() {
-      _data.clear();
-      _halaman = 0;
-      _habis = false;
-      _error = null;
-      _memuat = false;
-    });
-    await _muatHalaman();
-  }
+  /// Muat ulang halaman yang sedang dibuka.
+  Future<void> _segarkan() => _muatHalaman(_halaman);
 
-  Future<void> _muatHalaman() async {
-    if (_memuat || _habis) return;
-    final token = _token;
+  Future<void> _muatHalaman(int halaman) async {
+    if (!mounted) return;
+    final token = ++_token;
     setState(() {
       _memuat = true;
       _error = null;
     });
     try {
-      final hasil = await PemesananService().daftarRiwayat(
+      final hasil = await PemesananService().halamanRiwayat(
         status: _filter,
-        halaman: _halaman,
+        halaman: halaman,
         perHalaman: _perHalaman,
       );
       if (!mounted || token != _token) return;
+      // Halaman terakhir bisa hilang (mis. data berkurang): mundur satu halaman.
+      if (hasil.data.isEmpty && halaman > 0) {
+        await _muatHalaman(jumlahHalaman(hasil.total, _perHalaman) - 1);
+        return;
+      }
       setState(() {
-        _data.addAll(hasil);
-        _halaman++;
-        _habis = hasil.length < _perHalaman;
+        _data = hasil.data;
+        _total = hasil.total;
+        _halaman = halaman;
         _memuat = false;
       });
     } catch (e) {
@@ -103,7 +99,9 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   void _gantiFilter(String? status) {
     if (status == _filter) return;
     _filter = status;
-    _muatUlang();
+    _data = [];
+    _total = 0;
+    _muatHalaman(0);
   }
 
   void _bukaDetail(Map<String, dynamic> p) {
@@ -122,7 +120,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 576),
         child: RefreshIndicator(
-          onRefresh: _muatUlang,
+          onRefresh: _segarkan,
           child: ListView(
             padding:
                 EdgeInsets.fromLTRB(sisi, desktop ? 32 : 20, sisi, 16),
@@ -180,7 +178,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       return [
         BannerPesan(PemesananService.pesanError(_error!)),
         const SizedBox(height: 12),
-        TextButton(onPressed: _muatUlang, child: const Text('Coba lagi')),
+        TextButton(onPressed: _segarkan, child: const Text('Coba lagi')),
       ];
     }
     if (_data.isEmpty) return [_kosong()];
@@ -195,17 +193,34 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
         BannerPesan(PemesananService.pesanError(_error!)),
         const SizedBox(height: 12),
       ],
-      if (!_habis)
-        _memuat
-            ? const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            : TombolOutline(
-                label: 'Muat lebih banyak',
-                onPressed: _muatHalaman,
-              ),
+      if (_total > _perHalaman) _paginasi(),
     ];
+  }
+
+  /// Sebelumnya / "Halaman X dari Y" / Berikutnya, sama dengan PPPL.
+  Widget _paginasi() {
+    final bisaKiri = adaSebelumnya(_halaman) && !_memuat;
+    final bisaKanan =
+        adaBerikutnya(_halaman, _total, _perHalaman) && !_memuat;
+    return Row(
+      children: [
+        OutlinedButton(
+          onPressed: bisaKiri ? () => _muatHalaman(_halaman - 1) : null,
+          child: const Text('‹ Sebelumnya'),
+        ),
+        Expanded(
+          child: Text(
+            teksHalaman(_halaman, _total, _perHalaman),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, color: AppColors.slate500),
+          ),
+        ),
+        OutlinedButton(
+          onPressed: bisaKanan ? () => _muatHalaman(_halaman + 1) : null,
+          child: const Text('Berikutnya ›'),
+        ),
+      ],
+    );
   }
 
   Widget _kosong() {

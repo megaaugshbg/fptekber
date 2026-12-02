@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data_profil.dart';
 import 'supabase_config.dart';
 
 /// Registrasi, verifikasi kode, login, logout, dan profil.
@@ -68,11 +69,15 @@ class AuthService {
         .single();
   }
 
-  Future<void> ubahProfil({String? nama, String? noTelp}) async {
-    await supabase.from('profiles').update({
-      'nama': ?nama,
-      'no_telp': ?noTelp,
-    }).eq('id', userId!);
+  /// Simpan profil. Hanya nama dan no_telp yang dikirim; kolom lain
+  /// ditolak database. Gagal bila tidak ada baris yang berubah.
+  Future<void> ubahProfil({required String nama, required String noTelp}) async {
+    final hasil = await supabase
+        .from('profiles')
+        .update(payloadSimpanProfil(nama: nama, noTelp: noTelp))
+        .eq('id', userId!)
+        .select();
+    if (hasil.isEmpty) throw Exception('Profil tidak dapat disimpan.');
   }
 
   /// Pesan error yang lebih enak dibaca untuk ditampilkan di SnackBar.

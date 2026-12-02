@@ -3,22 +3,10 @@ import 'package:flutter/material.dart';
 import '../services/data_pemesanan.dart';
 import '../services/format_pemesanan.dart';
 import '../theme/app_theme.dart';
+import '../widgets/komponen_checkin.dart';
 import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
 import 'struk_screen.dart';
-
-/// Durasi aktual dan kelebihan jam untuk pemesanan yang sudah check-out.
-({int? aktual, int lebih}) ringkasDurasi(Map<String, dynamic> p) {
-  final masuk = waktuCheckIn(p);
-  final keluar = waktuCheckOut(p);
-  if (masuk == null || keluar == null) return (aktual: null, lebih: 0);
-  final aktual = hitungDurasiAktual(masuk, keluar);
-  final dibayar = durasiDibayar(p);
-  return (
-    aktual: aktual,
-    lebih: dibayar == null ? 0 : melebihiJam(aktual, dibayar),
-  );
-}
 
 class CheckOutBerhasilScreen extends StatelessWidget {
   const CheckOutBerhasilScreen({super.key, required this.data});
@@ -26,59 +14,94 @@ class CheckOutBerhasilScreen extends StatelessWidget {
   /// Pemesanan lengkap setelah check-out.
   final Map<String, dynamic> data;
 
+  Widget _ubin(String label, String nilai) => Expanded(
+        child: KartuPutih(
+          padding: const EdgeInsets.all(12),
+          radius: 16,
+          child: Column(
+            children: [
+              Text(label,
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(fontSize: 11, color: AppColors.slate500)),
+              const SizedBox(height: 2),
+              Text(nilai,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final d = ringkasDurasi(data);
-    final total = jumlahDibayar(data);
+    final keluar = waktuCheckOut(data);
+    final total = jumlahDibayar(data) ?? totalBiaya(data);
     return KerangkaLayarBooking(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const IkonCentang(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           const Text('Check-out berhasil',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primer)),
           const SizedBox(height: 4),
-          Text('Terima kasih, booking ${kodePesanan(data)} sudah selesai.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AppColors.slate500)),
-          const SizedBox(height: 24),
-          KartuBaris([
-            BarisInfo.teks('Waktu keluar', tampilWib(waktuCheckOut(data))),
-            BarisInfo.teks('Durasi parkir', teksJam(d.aktual)),
-            BarisInfo.teks(
-                'Total biaya', total == null ? '-' : formatRupiah(total),
-                tebal: true),
-          ]),
-          const SizedBox(height: 12),
-          const Text(
-            'Biaya parkir sudah dibayar sebelum check in, jadi tidak ada '
-            'pembayaran tambahan saat check-out.',
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Terima kasih, booking '),
+              TextSpan(
+                text: kodePesanan(data),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: AppColors.primer),
+              ),
+              const TextSpan(text: ' sudah selesai.'),
+            ]),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.slate500),
+            style: const TextStyle(fontSize: 14, color: AppColors.slate500),
           ),
-          if (d.lebih > 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Durasi aktual melebihi jam yang dibayar (${d.lebih} jam). '
-              'Informasi saja, tanpa tagihan tambahan.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.slate500),
-            ),
-          ],
           const SizedBox(height: 24),
-          TombolOutline(
-            label: 'Lihat Struk',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => StrukScreen(data: data)),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ubin(
+                    'Waktu keluar',
+                    keluar == null
+                        ? '-'
+                        : formatTanggalWib(keluar).split(' ').last),
+                const SizedBox(width: 8),
+                _ubin('Durasi parkir', teksJam(d.aktual)),
+                const SizedBox(width: 8),
+                _ubin('Total biaya', total == null ? '-' : formatRupiah(total)),
+              ],
             ),
           ),
+          const SizedBox(height: 16),
+          RingkasanCheckout(data),
           const SizedBox(height: 12),
-          TombolUtama(
-            label: 'Selesai',
-            onPressed: () => kembaliKeKerangka(context, 0),
+          const CatatanKecil(
+              'Biaya parkir sudah dibayar sebelum check in, jadi tidak ada '
+              'pembayaran tambahan saat check-out.'),
+          const SizedBox(height: 24),
+          DuaTombol(
+            utamaDulu: false,
+            utama: TombolUtama(
+              label: 'Selesai',
+              onPressed: () => kembaliKeKerangka(context, 0),
+            ),
+            kedua: TombolGaris(
+              label: 'Lihat Struk',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => StrukScreen(data: data)),
+              ),
+            ),
           ),
         ],
       ),

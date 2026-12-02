@@ -370,10 +370,18 @@ class TombolGaris extends StatelessWidget {
 
 /// Dua tombol: berjajar pada layar 640 ke atas, bertumpuk di bawahnya.
 class DuaTombol extends StatelessWidget {
-  const DuaTombol({super.key, required this.utama, required this.kedua});
+  const DuaTombol({
+    super.key,
+    required this.utama,
+    required this.kedua,
+    this.utamaDulu = true,
+  });
 
   final Widget utama;
   final Widget kedua;
+
+  /// False: tombol kedua ditaruh lebih dulu (kiri atau atas).
+  final bool utamaDulu;
 
   @override
   Widget build(BuildContext context) {
@@ -393,16 +401,20 @@ class DuaTombol extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Expanded(child: utama),
+            Expanded(child: utamaDulu ? utama : kedua),
             const SizedBox(width: 8),
-            Expanded(child: kedua),
+            Expanded(child: utamaDulu ? kedua : utama),
           ],
         ),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [utama, const SizedBox(height: 8), kedua],
+      children: [
+        utamaDulu ? utama : kedua,
+        const SizedBox(height: 8),
+        utamaDulu ? kedua : utama,
+      ],
     );
   }
 }

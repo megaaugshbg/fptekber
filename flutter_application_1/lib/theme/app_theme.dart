@@ -22,6 +22,7 @@ class AppColors {
   static const emerald100 = Color(0xFFD1FAE5);
   static const emerald600 = Color(0xFF059669);
   static const emerald700 = Color(0xFF047857);
+  static const amber700 = Color(0xFFB45309);
   static const bayangan = Color(0x1F111178); // rgba(17,17,120,0.12)
 }
 

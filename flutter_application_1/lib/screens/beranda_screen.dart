@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../services/data_beranda.dart';
 import '../services/data_pemesanan.dart';
+import '../services/lokasi_pengguna.dart';
 import '../services/lokasi_service.dart';
 import '../services/pemesanan_service.dart';
+import '../state/posisi_pengguna.dart';
 import '../state/sesi_booking.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beranda/carousel_mal.dart';
@@ -38,6 +40,7 @@ class BerandaScreen extends StatefulWidget {
     this.muatLokasi,
     this.muatAktif,
     this.muatRiwayat,
+    this.ambilPosisi,
   });
 
   final Future<Map<String, dynamic>> profil;
@@ -58,6 +61,7 @@ class BerandaScreen extends StatefulWidget {
       muatLokasi;
   final Future<Map<String, dynamic>?> Function()? muatAktif;
   final Future<List<Map<String, dynamic>>> Function()? muatRiwayat;
+  final Future<Posisi> Function()? ambilPosisi;
 
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
@@ -76,7 +80,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
   List<Map<String, dynamic>>? _hasil;
   bool _gagal = false;
   int _token = 0;
+
+  /// Kota pilihan manual. Selama belum memilih manual, kota mengikuti GPS.
   String? _pilihanKota;
+  bool _kotaManual = false;
+
+  /// Chip "Terdekat" dimatikan: urut nama walau posisi diketahui.
+  bool _urutNama = false;
+  bool _mencariLokasi = false;
+  String? _statusLokasi;
 
   late Future<Map<String, dynamic>?> _aktif;
   List<Map<String, dynamic>>? _riwayat;
@@ -91,12 +103,19 @@ class _BerandaScreenState extends State<BerandaScreen> {
     _gulir.addListener(_saatDigulir);
     versiData.addListener(_muatPesanan);
     tabAktif.addListener(_saatTabBerubah);
+    posisiPengguna.addListener(_saatPosisiBerubah);
+    if (posisiPengguna.value == null && !lokasiOtomatisDiminta) {
+      // Ditandai sebelum bertanya supaya tidak bertanya lagi.
+      lokasiOtomatisDiminta = true;
+      _mintaLokasi();
+    }
   }
 
   @override
   void dispose() {
     versiData.removeListener(_muatPesanan);
     tabAktif.removeListener(_saatTabBerubah);
+    posisiPengguna.removeListener(_saatPosisiBerubah);
     _gulir.dispose();
     _tergulir.dispose();
     _fokusNavbar.dispose();
@@ -110,6 +129,43 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   void _saatDigulir() => _tergulir.value = _gulir.offset > _batasGulir;
+
+  void _saatPosisiBerubah() {
+    if (mounted) setState(() {});
+  }
+
+  /// [ulang]: tombol "Gunakan lokasi saya" (kota kembali mengikuti GPS).
+  /// [urutJarak]: chip "Terdekat" (langsung urut jarak).
+  /// Permintaan otomatis tidak menampilkan pesan apa pun.
+  Future<void> _mintaLokasi({bool ulang = false, bool urutJarak = false}) async {
+    if (_mencariLokasi) return;
+    final tampil = ulang || urutJarak;
+    _mencariLokasi = true;
+    if (tampil) setState(() => _statusLokasi = 'Mencari lokasimu…');
+    try {
+      final p = await (widget.ambilPosisi ?? ambilPosisiPengguna)();
+      if (mounted) {
+        setState(() {
+          _statusLokasi = null;
+          if (ulang) _kotaManual = false;
+          if (urutJarak) _urutNama = false;
+        });
+      }
+      posisiPengguna.value = p;
+    } on LokasiGagal catch (e) {
+      if (mounted && tampil) setState(() => _statusLokasi = e.pesan);
+    } finally {
+      _mencariLokasi = false;
+    }
+  }
+
+  void _tekanTerdekat() {
+    if (posisiPengguna.value == null) {
+      _mintaLokasi(urutJarak: true);
+    } else {
+      setState(() => _urutNama = !_urutNama);
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _ambilLokasi(String kata) {
     final muat = widget.muatLokasi;
@@ -219,8 +275,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final tumpang = md ? 96.0 : 80.0;
     final antarBagian = SizedBox(height: md ? 32 : 24);
 
-    final kota = daftarKota(_semua ?? const []);
-    final dipilih = kotaAktif(kota, _pilihanKota);
+    final semua = _semua ?? const <Map<String, dynamic>>[];
+    final posisi = posisiPengguna.value;
+    final kota = daftarKota(semua);
+    final kotaGps =
+        posisi == null ? null : kotaTerdekat(semua, posisi.lat, posisi.lng);
+    final dipilih = kotaAktif(kota, _kotaManual ? _pilihanKota : kotaGps);
 
     Widget isi(Widget anak) => Padding(
           padding: EdgeInsets.symmetric(horizontal: sisi),
@@ -257,8 +317,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
                               onKirim: widget.onCariKirim,
                               kota: kota,
                               kotaDipilih: dipilih,
-                              onPilihKota: (k) =>
-                                  setState(() => _pilihanKota = k),
+                              onPilihKota: (k) => setState(() {
+                                _pilihanKota = k;
+                                _kotaManual = true;
+                              }),
+                              adaPosisi: posisi != null,
+                              urutJarak: posisi != null && !_urutNama,
+                              onTerdekat: _tekanTerdekat,
+                              onGunakanLokasi: () => _mintaLokasi(ulang: true),
+                              statusLokasi: _statusLokasi,
                             ),
                           ),
                         ),
@@ -386,9 +453,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// Lokasi kota terpilih, yang buka lebih dulu lalu urut nama.
-  List<Map<String, dynamic>> _tampil(String? kota) =>
-      urutkanMal(saringKota(_hasil ?? const [], kota), DateTime.now());
+  /// Lokasi kota terpilih. Bila posisi diketahui: diberi jarak dan urut dari
+  /// yang terdekat (kecuali chip Terdekat dimatikan). Selain itu yang buka
+  /// lebih dulu lalu urut nama.
+  List<Map<String, dynamic>> _tampil(String? kota) {
+    final data = saringKota(_hasil ?? const [], kota);
+    final p = posisiPengguna.value;
+    if (p == null) return urutkanMal(data, DateTime.now());
+    final berjarak = beriJarak(data, p.lat, p.lng);
+    return _urutNama
+        ? urutkanMal(berjarak, DateTime.now())
+        : urutkanJarak(berjarak);
+  }
 
   Widget _judul(String? kota) {
     final cari = widget.kataKunci;
@@ -460,7 +536,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final data = _tampil(kota);
     if (!_gagal && data.isNotEmpty) {
       return CarouselMal(
-        key: ValueKey('$kota|${widget.kataKunci}'),
+        key: ValueKey('$kota|${widget.kataKunci}|'
+            '${posisiPengguna.value}|$_urutNama'),
         data: data,
         sisi: sisi,
         onTap: _bukaSlot,

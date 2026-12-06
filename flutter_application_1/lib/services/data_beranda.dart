@@ -2,6 +2,8 @@
 /// boleh null atau tidak ada sama sekali.
 library;
 
+import 'dart:math';
+
 import 'format_pemesanan.dart';
 import 'validasi_akun.dart';
 
@@ -194,4 +196,62 @@ bool modeBerputar({
 }) {
   final langkah = lebarKartu + jarak;
   return jumlah >= 2 && jumlah * langkah >= lebarTampil + langkah;
+}
+
+// ------------------------------------------------------------ lokasi GPS
+
+/// Jarak garis lurus dua titik di permukaan bumi (km), rumus haversine.
+double jarakKm(double lat1, double lng1, double lat2, double lng2) {
+  const r = 6371.0;
+  double rad(double d) => d * pi / 180;
+  final dLat = rad(lat2 - lat1);
+  final dLng = rad(lng2 - lng1);
+  final a = sin(dLat / 2) * sin(dLat / 2) +
+      cos(rad(lat1)) * cos(rad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
+  return r * 2 * atan2(sqrt(a), sqrt(1 - a));
+}
+
+double? _angka(Object? v) => v is num ? v.toDouble() : null;
+
+/// Jarak satu lokasi dari posisi (km); null bila koordinatnya kosong.
+double? jarakDari(Map<String, dynamic> lokasi, double lat, double lng) {
+  final la = _angka(lokasi['latitude']);
+  final lo = _angka(lokasi['longitude']);
+  if (la == null || lo == null) return null;
+  return jarakKm(lat, lng, la, lo);
+}
+
+/// Kota milik lokasi terdekat dari posisi; null bila tidak ada koordinat.
+String? kotaTerdekat(
+  List<Map<String, dynamic>> lokasi,
+  double lat,
+  double lng,
+) {
+  String? hasil;
+  var terdekat = double.infinity;
+  for (final l in lokasi) {
+    final j = jarakDari(l, lat, lng);
+    if (j != null && j < terdekat) {
+      terdekat = j;
+      hasil = kotaDari(l) ?? kotaLainnya;
+    }
+  }
+  return hasil;
+}
+
+/// Salinan lokasi yang diberi kolom `jarak_km` (null bila tanpa koordinat).
+List<Map<String, dynamic>> beriJarak(
+  List<Map<String, dynamic>> lokasi,
+  double lat,
+  double lng,
+) =>
+    [
+      for (final l in lokasi) {...l, 'jarak_km': jarakDari(l, lat, lng)},
+    ];
+
+/// Urut dari yang terdekat; lokasi tanpa jarak di akhir.
+List<Map<String, dynamic>> urutkanJarak(List<Map<String, dynamic>> lokasi) {
+  double j(Map<String, dynamic> l) =>
+      (l['jarak_km'] as double?) ?? double.infinity;
+  return [...lokasi]..sort((a, b) => j(a).compareTo(j(b)));
 }

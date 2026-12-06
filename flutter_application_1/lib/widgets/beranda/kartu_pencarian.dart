@@ -14,6 +14,11 @@ class KartuPencarian extends StatelessWidget {
     required this.kota,
     required this.kotaDipilih,
     required this.onPilihKota,
+    this.adaPosisi = false,
+    this.urutJarak = false,
+    this.onTerdekat,
+    this.onGunakanLokasi,
+    this.statusLokasi,
   });
 
   final TextEditingController controller;
@@ -25,6 +30,19 @@ class KartuPencarian extends StatelessWidget {
   final String? kotaDipilih;
   final ValueChanged<String> onPilihKota;
 
+  /// Posisi GPS sudah diketahui; chip "Terdekat" menjadi saklar urutan.
+  final bool adaPosisi;
+
+  /// Daftar sedang diurutkan dari yang terdekat.
+  final bool urutJarak;
+  final VoidCallback? onTerdekat;
+
+  /// Tombol "Gunakan lokasi saya" di pemilih kota.
+  final VoidCallback? onGunakanLokasi;
+
+  /// Pesan proses atau kegagalan membaca lokasi.
+  final String? statusLokasi;
+
   @override
   Widget build(BuildContext context) {
     final lebarLayar = MediaQuery.sizeOf(context).width;
@@ -35,6 +53,7 @@ class KartuPencarian extends StatelessWidget {
             kota: kota,
             dipilih: kotaDipilih!,
             onPilih: onPilihKota,
+            onGunakanLokasi: onGunakanLokasi,
           );
 
     final kolom = Focus(
@@ -169,12 +188,30 @@ class KartuPencarian extends StatelessWidget {
           const SizedBox(height: 16),
           const Divider(height: 1),
           const SizedBox(height: 16),
-          const _ChipFilter(),
+          _ChipFilter(
+            adaPosisi: adaPosisi,
+            urutJarak: urutJarak,
+            onTerdekat: onTerdekat,
+          ),
+          if (statusLokasi != null) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                statusLokasi!,
+                style:
+                    const TextStyle(fontSize: 12, color: AppColors.slate500),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
+
+/// Nilai menu khusus untuk "Gunakan lokasi saya".
+const _nilaiGps = '\u0000gps';
 
 /// Teks "pin Kota panah" yang membuka daftar kota.
 class _PemilihKota extends StatelessWidget {
@@ -182,18 +219,21 @@ class _PemilihKota extends StatelessWidget {
     required this.kota,
     required this.dipilih,
     required this.onPilih,
+    this.onGunakanLokasi,
   });
 
   final List<String> kota;
   final String dipilih;
   final ValueChanged<String> onPilih;
+  final VoidCallback? onGunakanLokasi;
 
   @override
   Widget build(BuildContext context) {
     final tinggiMaks = MediaQuery.sizeOf(context).height * 0.5;
     return PopupMenuButton<String>(
       tooltip: 'Pilih kota',
-      onSelected: onPilih,
+      onSelected: (v) =>
+          v == _nilaiGps ? onGunakanLokasi?.call() : onPilih(v),
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
       color: AppColors.permukaan,
@@ -206,7 +246,29 @@ class _PemilihKota extends StatelessWidget {
         maxWidth: 256,
         maxHeight: tinggiMaks < 288 ? tinggiMaks : 288,
       ),
-      itemBuilder: (_) => [
+      itemBuilder: (_) => <PopupMenuEntry<String>>[
+        if (onGunakanLokasi != null) ...[
+          const PopupMenuItem(
+            value: _nilaiGps,
+            height: 44,
+            child: Row(
+              children: [
+                Icon(Icons.my_location_rounded,
+                    size: 16, color: AppColors.primer),
+                SizedBox(width: 8),
+                Text(
+                  'Gunakan lokasi saya',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primer,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(height: 1),
+        ],
         for (final k in kota)
           PopupMenuItem(
             value: k,
@@ -259,42 +321,66 @@ class _PemilihKota extends StatelessWidget {
   }
 }
 
+/// Chip "Semua", lalu "Terdekat". Bila posisi sudah ada, daftar otomatis urut
+/// jarak dan chip ini menjadi saklar (mati = urut nama). Bila belum, menekan
+/// chip ini meminta izin lokasi.
 class _ChipFilter extends StatelessWidget {
-  const _ChipFilter();
+  const _ChipFilter({
+    required this.adaPosisi,
+    required this.urutJarak,
+    this.onTerdekat,
+  });
+
+  final bool adaPosisi;
+  final bool urutJarak;
+  final VoidCallback? onTerdekat;
 
   Widget _chip(
     String label, {
     bool aktif = false,
     IconData? ikon,
-    Color? warna,
+    VoidCallback? onTap,
   }) {
-    final teks = warna ?? (aktif ? AppColors.onPrimer : AppColors.primer);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: aktif ? AppColors.primer : AppColors.permukaan,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: aktif ? AppColors.primer : AppColors.garis),
+    final teks = aktif ? AppColors.onPrimer : AppColors.primer;
+    final radius = BorderRadius.circular(999);
+    return Material(
+      color: aktif ? AppColors.primer : AppColors.permukaan,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: aktif ? AppColors.primer : AppColors.garis),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (ikon != null) ...[
-            Icon(ikon, size: 16, color: teks),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w500, color: teks),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: RoundedRectangleBorder(borderRadius: radius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (ikon != null) ...[
+                Icon(ikon, size: 16, color: teks),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w500, color: teks),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final terdekat = _chip(
+      'Terdekat',
+      aktif: adaPosisi && urutJarak,
+      ikon: Icons.near_me_outlined,
+      onTap: onTerdekat,
+    );
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: IntrinsicHeight(
@@ -305,16 +391,13 @@ class _ChipFilter extends StatelessWidget {
             const SizedBox(width: 12),
             const VerticalDivider(width: 1, color: AppColors.garis),
             const SizedBox(width: 12),
-            // TODO(geolokasi): aktifkan setelah posisi pengguna tersedia
-            // (LokasiService.cariLokasi sudah mendukung latUser/lngUser).
-            Tooltip(
-              message: 'Izinkan akses lokasi untuk memakai filter ini',
-              child: _chip(
-                'Terdekat',
-                ikon: Icons.near_me_outlined,
-                warna: AppColors.slate400,
-              ),
-            ),
+            adaPosisi
+                ? Semantics(toggled: urutJarak, child: terdekat)
+                : Tooltip(
+                    message:
+                        'Izinkan akses lokasi untuk mengurutkan dari yang terdekat',
+                    child: terdekat,
+                  ),
           ],
         ),
       ),

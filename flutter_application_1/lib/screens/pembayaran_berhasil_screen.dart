@@ -56,7 +56,6 @@ class PembayaranBerhasilScreen extends StatelessWidget {
                 BarisInfo.teks('Kode pesanan', kodePesanan(p), tebal: true),
                 BarisInfo.teks('Lokasi', namaLokasiDari(p)),
                 BarisInfo.teks('Slot', '${kodeSlotDari(p)} (Normal)'),
-                BarisInfo.teks('Lama parkir', teksJam(durasiDibayar(p))),
                 BarisInfo.teks('Metode', metodePembayaran(p) ?? 'QRIS'),
                 BarisInfo.teks('Waktu bayar', tampilWib(waktuBayar(p))),
                 BarisInfo.teks('Total dibayar', _rupiah(jumlahDibayar(p)),

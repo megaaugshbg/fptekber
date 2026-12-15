@@ -27,6 +27,7 @@ class BookingAktifScreen extends StatefulWidget {
 
 class _BookingAktifScreenState extends State<BookingAktifScreen> {
   late Future<Map<String, dynamic>?> _aktif;
+  bool _membatalkan = false;
 
   @override
   void initState() {
@@ -133,6 +134,7 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
           p,
           label: 'Lanjut ke pembayaran',
           onPressed: () => _buka(PembayaranScreen(pemesanan: p)),
+          batal: () => _batalkan(p),
         );
       case AksiBooking.checkIn:
         return _kartuSederhana(
@@ -148,7 +150,9 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
   }
 
   Widget _kartuSederhana(Map<String, dynamic> p,
-      {required String label, required VoidCallback onPressed}) {
+      {required String label,
+      required VoidCallback onPressed,
+      VoidCallback? batal}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -164,12 +168,57 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
         ]),
         const SizedBox(height: 20),
         TombolUtama(label: label, onPressed: onPressed),
+        if (batal != null) ...[
+          const SizedBox(height: 12),
+          TombolGaris(
+            label: 'Batalkan Pesanan',
+            onPressed: _membatalkan ? null : batal,
+          ),
+        ],
       ],
     );
   }
 
+  Future<void> _batalkan(Map<String, dynamic> p) async {
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan pesanan?'),
+        content: const Text('Pesanan ini akan dibatalkan dan slot dilepas.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    setState(() => _membatalkan = true);
+    final messenger = ScaffoldMessenger.of(context);
+    String pesan;
+    try {
+      await PemesananService().batalkan((p['id'] as num).toInt());
+      pesan = 'Pesanan berhasil dibatalkan.';
+    } catch (e) {
+      pesan = PemesananService.pesanError(e);
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(pesan),
+        behavior: SnackBarBehavior.floating,
+      ));
+    if (!mounted) return;
+    setState(() => _membatalkan = false);
+    segarkanData(); // memuat ulang tab Booking lewat versiData
+  }
+
   Widget _kartuParkir(Map<String, dynamic> p) {
-    final jam = durasiDibayar(p);
     final dibayar = jumlahDibayar(p);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,9 +237,7 @@ class _BookingAktifScreenState extends State<BookingAktifScreen> {
             BarisInfo.teks('Waktu masuk', tampilWib(waktuCheckIn(p))),
             BarisInfo.teks(
               'Dibayar',
-              dibayar == null
-                  ? '-'
-                  : '${formatRupiah(dibayar)} (${teksJam(jam)})',
+              dibayar == null ? '-' : formatRupiah(dibayar),
             ),
           ],
         )),

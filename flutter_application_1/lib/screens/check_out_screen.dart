@@ -134,8 +134,6 @@ class _CheckOutScreenState extends State<CheckOutScreen> {
             sub: '${tipeSlotDari(p)} · masuk ${tampilWib(waktuCheckIn(p))}',
           ),
           const SizedBox(height: 20),
-          BatasWaktuParkir(pemesanan: p, sekarang: widget.sekarang),
-          const SizedBox(height: 20),
           KartuQr(
             kode: _kode,
             judul: 'QR Code check-out',

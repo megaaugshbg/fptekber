@@ -286,7 +286,7 @@ class _LandingScreenState extends State<LandingScreen> {
       (
         Icons.qr_code_2_rounded,
         'Bayar pakai QRIS',
-        'Tentukan durasi parkir lalu bayar dengan QRIS sebelum sampai.'
+        'Bayar dengan QRIS sebelum sampai.'
       ),
       (
         Icons.qr_code_scanner_rounded,

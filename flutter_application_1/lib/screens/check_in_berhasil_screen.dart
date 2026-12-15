@@ -52,8 +52,6 @@ class CheckInBerhasilScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 14, color: AppColors.slate500),
             ),
             const SizedBox(height: 24),
-            BatasWaktuParkir(pemesanan: p, sekarang: sekarang),
-            const SizedBox(height: 16),
             KartuQr(
               kode: kodePesanan(p),
               ket: 'Simpan QR ini, dipakai untuk check-out saat keluar.',

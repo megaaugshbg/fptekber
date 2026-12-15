@@ -37,7 +37,7 @@ class PembayaranScreen extends StatelessWidget {
 
   /// Sumber data dan jam; bawaan layanan asli (diganti saat uji).
   final Future<Map<String, dynamic>> Function(int id)? muat;
-  final Future<void> Function(int id, int durasi)? bayar;
+  final Future<void> Function(int id)? bayar;
   final Future<void> Function(int id)? batalkan;
   final DateTime Function()? sekarang;
 
@@ -83,7 +83,6 @@ class _FormBayar extends StatefulWidget {
 }
 
 class _FormBayarState extends State<_FormBayar> {
-  int _durasi = 2;
   bool _loading = false;
   String? _error;
 
@@ -193,10 +192,10 @@ class _FormBayarState extends State<_FormBayar> {
     );
   }
 
-  void _keBeranda(String pesan) {
+  void _keBeranda(String pesan, [int tab = 0]) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    kembaliKeKerangka(context, 0);
+    kembaliKeKerangka(context, tab);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -217,9 +216,9 @@ class _FormBayarState extends State<_FormBayar> {
     try {
       final f = widget.layar.bayar;
       if (f != null) {
-        await f(_id, _durasi);
+        await f(_id);
       } else {
-        await PemesananService().bayar(_id, _durasi, metode: 'QRIS');
+        await PemesananService().bayar(_id, metode: 'QRIS');
       }
       segarkanData();
       _keBerhasil();
@@ -243,7 +242,7 @@ class _FormBayarState extends State<_FormBayar> {
       builder: (ctx) {
         _dialog = ctx;
         return AlertDialog(
-          title: const Text('Batalkan pembayaran?'),
+          title: const Text('Batalkan pesanan?'),
           content: const Text('Pesanan ini akan dibatalkan dan slot dilepas.'),
           actions: [
             TextButton(
@@ -252,7 +251,7 @@ class _FormBayarState extends State<_FormBayar> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Ya, batalkan'),
+              child: const Text('Ya'),
             ),
           ],
         );
@@ -268,7 +267,7 @@ class _FormBayarState extends State<_FormBayar> {
       await _batalkanPesanan();
       _hitung?.cancel();
       segarkanData();
-      _keBeranda('Pesanan dibatalkan.');
+      _keBeranda('Pesanan berhasil dibatalkan.', 1);
     } catch (e) {
       _gagal(e);
     }
@@ -278,7 +277,6 @@ class _FormBayarState extends State<_FormBayar> {
   Widget build(BuildContext context) {
     final p = widget.pemesanan;
     final tarif = tarifPerJamDari(p);
-    final total = tarif == null ? null : tarif * _durasi;
     final batas = batasBayar(p);
 
     return Column(
@@ -303,11 +301,6 @@ class _FormBayarState extends State<_FormBayar> {
           ),
         ]),
         const SizedBox(height: 16),
-        const Text('Lama parkir',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
-        _pilihanJam(),
-        const SizedBox(height: 20),
         _subjudul('Metode pembayaran'),
         _kartuQris(),
         const SizedBox(height: 20),
@@ -320,12 +313,12 @@ class _FormBayarState extends State<_FormBayar> {
           child: Row(
             children: [
               Expanded(
-                child: Text('Total biaya ($_durasi jam)',
-                    style: const TextStyle(
+                child: const Text('Total biaya',
+                    style: TextStyle(
                         fontSize: 14, color: AppColors.slate500)),
               ),
               Text(
-                total == null ? '-' : formatRupiah(total),
+                tarif == null ? '-' : formatRupiah(tarif),
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
@@ -340,7 +333,7 @@ class _FormBayarState extends State<_FormBayar> {
         ),
         const SizedBox(height: 12),
         TombolGaris(
-          label: 'Batalkan Pembayaran',
+          label: 'Batalkan Pesanan',
           onPressed: _loading || _habis ? null : _batalkan,
         ),
       ],
@@ -399,56 +392,6 @@ class _FormBayarState extends State<_FormBayar> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _pilihanJam() {
-    final kolom = MediaQuery.sizeOf(context).width >= 640 ? 6 : 3;
-    return Column(
-      children: [
-        for (var awal = 1; awal <= 6; awal += kolom)
-          Padding(
-            padding: EdgeInsets.only(top: awal == 1 ? 0 : 8),
-            child: Row(
-              children: [
-                for (var j = awal; j < awal + kolom; j++) ...[
-                  if (j > awal) const SizedBox(width: 8),
-                  Expanded(child: _pilJam(j)),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _pilJam(int jam) {
-    final aktif = _durasi == jam;
-    final sudut = BorderRadius.circular(12);
-    return Semantics(
-      button: true,
-      selected: aktif,
-      child: Material(
-        color: aktif ? AppColors.primerSoft : AppColors.permukaan,
-        shape: RoundedRectangleBorder(
-          borderRadius: sudut,
-          side: BorderSide(color: aktif ? AppColors.primer : AppColors.garis),
-        ),
-        child: InkWell(
-          borderRadius: sudut,
-          onTap:
-              _loading || _habis ? null : () => setState(() => _durasi = jam),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text('$jam jam',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: aktif ? FontWeight.w600 : FontWeight.w500,
-                )),
-          ),
-        ),
       ),
     );
   }

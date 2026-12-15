@@ -15,21 +15,6 @@ void main() {
       expect(d(7200), 2);
       expect(d(-10), 1);
     });
-
-    test('hitungDurasiDibayar', () {
-      expect(hitungDurasiDibayar(t0, t0.add(const Duration(hours: 3))), 3);
-      expect(
-          hitungDurasiDibayar(t0, t0.add(const Duration(hours: 3, seconds: 1))),
-          4);
-    });
-  });
-
-  group('melebihiJam', () {
-    test('minimal 0', () {
-      expect(melebihiJam(1, 3), 0);
-      expect(melebihiJam(3, 3), 0);
-      expect(melebihiJam(5, 3), 2);
-    });
   });
 
   group('WIB', () {

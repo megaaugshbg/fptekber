@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'batas_bayar.dart';
-import 'data_pemesanan.dart';
+import 'paginasi.dart';
 import 'supabase_config.dart';
 
 /// Pemesanan + pembayaran, check-in, check-out.
@@ -12,6 +12,10 @@ class PemesananService {
   /// Join standar: slot, lokasi (nama, alamat, tarif), dan pembayaran.
   static const String _join =
       '*, slot(kode_slot, tipe, lokasi(nama, alamat, tarif_per_jam)), pembayaran(*)';
+
+  /// Join untuk riwayat_pemesanan (tanpa pembayaran).
+  static const String _joinRiwayat =
+      '*, slot(kode_slot, tipe, lokasi(nama, alamat, tarif_per_jam))';
 
   static Future<void>? _pembersihan;
 
@@ -92,19 +96,56 @@ class PemesananService {
   }) async {
     await bersihkanLewatBatas();
     final dari = halaman * perHalaman;
+    if (status == 'selesai') return _halamanSelesai(dari, perHalaman);
+    if (status == 'dibatalkan') return _halamanBatal(dari, perHalaman);
+    // Semua: ambil dari + perHalaman baris teratas tiap tabel, lalu gabung.
+    final hasil = await Future.wait([
+      _halamanSelesai(0, dari + perHalaman),
+      _halamanBatal(0, dari + perHalaman),
+    ]);
+    return (
+      data: gabungHalaman(hasil[0].data, hasil[1].data, dari, perHalaman),
+      total: hasil[0].total + hasil[1].total,
+    );
+  }
+
+  /// Selesai dibaca dari tabel pemesanan.
+  Future<({List<Map<String, dynamic>> data, int total})> _halamanSelesai(
+      int dari, int jumlah) async {
     final res = await supabase
         .from('pemesanan')
         .select(_join)
-        .inFilter('status', status == null ? statusRiwayat : [status])
+        .eq('status', 'selesai')
         .order('id', ascending: false)
-        .range(dari, dari + perHalaman - 1)
+        .range(dari, dari + jumlah - 1)
         .count(CountOption.exact);
     return (data: List<Map<String, dynamic>>.from(res.data), total: res.count);
   }
 
-  /// READ - detail satu pemesanan.
+  /// Dibatalkan dibaca dari tabel riwayat_pemesanan.
+  Future<({List<Map<String, dynamic>> data, int total})> _halamanBatal(
+      int dari, int jumlah) async {
+    final res = await supabase
+        .from('riwayat_pemesanan')
+        .select(_joinRiwayat)
+        .eq('status', 'dibatalkan')
+        .order('id', ascending: false)
+        .range(dari, dari + jumlah - 1)
+        .count(CountOption.exact);
+    return (data: List<Map<String, dynamic>>.from(res.data), total: res.count);
+  }
+
+  /// READ - detail satu pemesanan. Pesanan yang sudah dibatalkan tidak lagi
+  /// ada di pemesanan, jadi dibaca dari riwayat_pemesanan.
   Future<Map<String, dynamic>> detail(int id) async {
-    return await supabase.from('pemesanan').select(_join).eq('id', id).single();
+    final p =
+        await supabase.from('pemesanan').select(_join).eq('id', id).maybeSingle();
+    if (p != null) return p;
+    return await supabase
+        .from('riwayat_pemesanan')
+        .select(_joinRiwayat)
+        .eq('id', id)
+        .single();
   }
 
   /// UPDATE - ubah jadwal. Sebelum bayar boleh ubah mulai dan durasi,
@@ -129,19 +170,16 @@ class PemesananService {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  /// Bayar (simulasi). Durasi 1 sampai 6 jam, total = tarif x durasi
-  /// (dihitung database). Status pemesanan jadi 'dibayar'.
+  /// Bayar (simulasi). Harga flat = tarif lokasi (dihitung database).
+  /// Status pemesanan jadi 'dibayar'.
   Future<Map<String, dynamic>> bayar(
-    int id,
-    int durasi, {
+    int id, {
     String metode = 'QRIS',
   }) async {
-    if (durasi < 1 || durasi > 6) {
-      throw ArgumentError.value(durasi, 'durasi', 'harus 1 sampai 6 jam');
-    }
     final res = await supabase.rpc('bayar', params: {
       'p_pemesanan_id': id,
-      'p_durasi': durasi,
+      'p_durasi': 1, // masih ada di database tapi diabaikan
+
       'p_metode': metode,
     });
     return Map<String, dynamic>.from(res as Map);

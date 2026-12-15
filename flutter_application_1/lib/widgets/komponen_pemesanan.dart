@@ -347,7 +347,7 @@ List<BarisInfo> barisPesanan(Map<String, dynamic> p) {
     BarisInfo.teks('Tipe slot', 'Normal'),
     BarisInfo.teks('Slot', kodeSlotDari(p), tebal: true),
     BarisInfo.teks(
-        'Tarif parkir', tarif == null ? '-' : '${formatRupiah(tarif)}/jam'),
+        'Tarif parkir', tarif == null ? '-' : formatRupiah(tarif)),
   ];
 }
 

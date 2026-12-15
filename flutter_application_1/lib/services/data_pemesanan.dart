@@ -20,7 +20,6 @@ const _kolomTotal = ['total_biaya', 'total'];
 const _kolomJumlahBayar = ['jumlah', 'jumlah_bayar', 'nominal', 'total_bayar', 'total'];
 const _kolomMetode = ['metode', 'metode_pembayaran'];
 const _kolomWaktuBayar = ['dibayar_at', 'waktu_bayar', 'dibayar_pada', 'paid_at'];
-const _kolomDurasi = ['durasi', 'durasi_jam'];
 
 /// Kode pesanan tampilan, mis. MKR-000123.
 String kodePesanan(Map<String, dynamic> p) {
@@ -176,34 +175,12 @@ DateTime? waktuSelesai(Map<String, dynamic> p) => parseWaktu(_ambil(p, _kolomSel
 DateTime? waktuCheckIn(Map<String, dynamic> p) => parseWaktu(_ambil(p, _kolomCheckIn));
 DateTime? waktuCheckOut(Map<String, dynamic> p) => parseWaktu(_ambil(p, _kolomCheckOut));
 
-/// Jam yang dibayar: dari mulai-selesai, lalu kolom durasi, lalu jumlah / tarif.
-int? durasiDibayar(Map<String, dynamic> p) {
-  final mulai = waktuMulai(p);
-  final selesai = waktuSelesai(p);
-  if (mulai != null && selesai != null) {
-    return hitungDurasiDibayar(mulai, selesai);
-  }
-  final d = _angka(_ambil(p, _kolomDurasi));
-  if (d != null) return d.round();
-  final jumlah = jumlahDibayar(p);
-  final tarif = tarifPerJamDari(p);
-  if (jumlah != null && tarif != null && tarif > 0) {
-    return (jumlah / tarif).round();
-  }
-  return null;
-}
-
-/// Durasi aktual dan kelebihan jam untuk pemesanan yang sudah check-out.
-({int? aktual, int lebih}) ringkasDurasi(Map<String, dynamic> p) {
+/// Durasi parkir aktual (check-in sampai check-out), null bila belum lengkap.
+int? durasiParkirAktual(Map<String, dynamic> p) {
   final masuk = waktuCheckIn(p);
   final keluar = waktuCheckOut(p);
-  if (masuk == null || keluar == null) return (aktual: null, lebih: 0);
-  final aktual = hitungDurasiAktual(masuk, keluar);
-  final dibayar = durasiDibayar(p);
-  return (
-    aktual: aktual,
-    lebih: dibayar == null ? 0 : melebihiJam(aktual, dibayar),
-  );
+  if (masuk == null || keluar == null) return null;
+  return hitungDurasiAktual(masuk, keluar);
 }
 
 /// "N jam" atau "-".

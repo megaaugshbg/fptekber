@@ -36,7 +36,7 @@ class CheckOutBerhasilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = ringkasDurasi(data);
+    final aktual = durasiParkirAktual(data);
     final keluar = waktuCheckOut(data);
     final total = jumlahDibayar(data) ?? totalBiaya(data);
     return KerangkaLayarBooking(
@@ -76,7 +76,7 @@ class CheckOutBerhasilScreen extends StatelessWidget {
                         ? '-'
                         : formatTanggalWib(keluar).split(' ').last),
                 const SizedBox(width: 8),
-                _ubin('Durasi parkir', teksJam(d.aktual)),
+                _ubin('Durasi parkir', teksJam(aktual)),
                 const SizedBox(width: 8),
                 _ubin('Total biaya', total == null ? '-' : formatRupiah(total)),
               ],

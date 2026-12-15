@@ -458,7 +458,7 @@ class _PilihSlotScreenState extends State<PilihSlotScreen> {
               const Text('Tarif parkir',
                   style: TextStyle(color: AppColors.slate500)),
               Text(
-                tarif == null ? '-' : '${formatRupiah(tarif)} / jam',
+                tarif == null ? '-' : formatRupiah(tarif),
                 style:
                     const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),

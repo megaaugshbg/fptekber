@@ -180,8 +180,8 @@ void main() {
     expect(find.textContaining('pukul 07:05 WIB'), findsOneWidget);
 
     // Dialog yang sedang terbuka ikut ditutup saat waktu habis.
-    await tester.ensureVisible(find.text('Batalkan Pembayaran'));
-    await tester.tap(find.text('Batalkan Pembayaran'));
+    await tester.ensureVisible(find.text('Batalkan Pesanan'));
+    await tester.tap(find.text('Batalkan Pesanan'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
 

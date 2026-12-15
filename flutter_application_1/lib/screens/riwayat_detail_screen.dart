@@ -72,7 +72,7 @@ class _IsiState extends State<_Isi> {
 
   /// Booking selesai: sama dengan struk check-out versi lengkap di PPPL.
   List<Widget> _struk() {
-    final d = ringkasDurasi(_p);
+    final aktual = durasiParkirAktual(_p);
     final dibayar = jumlahDibayar(_p);
     final total = totalBiaya(_p);
     final metode = metodePembayaran(_p);
@@ -87,8 +87,7 @@ class _IsiState extends State<_Isi> {
         BarisInfo.teks('Tipe parkir', tipeSlotDari(_p)),
         BarisInfo.teks('Waktu masuk', tampilWib(waktuCheckIn(_p))),
         BarisInfo.teks('Waktu keluar', tampilWib(waktuCheckOut(_p))),
-        BarisInfo.teks('Durasi parkir', teksJam(d.aktual)),
-        BarisInfo.teks('Durasi dibayar', teksJam(durasiDibayar(_p))),
+        BarisInfo.teks('Durasi parkir', teksJam(aktual)),
         if (metode != null) BarisInfo.teks('Metode pembayaran', metode),
         if (idBayar != null)
           BarisInfo.teks('No. transaksi', nomorTransaksi(idBayar)),
@@ -100,13 +99,6 @@ class _IsiState extends State<_Isi> {
           tebal: true,
         ),
       ]),
-      if (d.lebih > 0) ...[
-        const SizedBox(height: 12),
-        BannerPesan(
-          'Melebihi durasi yang dibayar ${d.lebih} jam',
-          error: false,
-        ),
-      ],
       const SizedBox(height: 12),
       const Text(
         'Biaya parkir dibayar sebelum check in.',

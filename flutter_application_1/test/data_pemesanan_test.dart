@@ -57,12 +57,13 @@ void main() {
       expect(parseWaktu(null), isNull);
     });
 
-    test('durasiDibayar dari mulai-selesai', () {
+    test('durasiParkirAktual dari check-in sampai check-out', () {
       final p = {
-        'waktu_mulai': '2026-03-05T10:00:00Z',
-        'waktu_selesai': '2026-03-05T13:00:00Z',
+        'check_in_at': '2026-03-05T10:00:00Z',
+        'check_out_at': '2026-03-05T12:30:00Z',
       };
-      expect(durasiDibayar(p), 3);
+      expect(durasiParkirAktual(p), 3);
+      expect(durasiParkirAktual({}), isNull);
     });
 
     // Baris pemesanan dengan nama kolom asli dari information_schema.
@@ -99,9 +100,8 @@ void main() {
       expect(nomorTransaksi(idPembayaran(asli)), 'TRX-000007');
     });
 
-    test('total_biaya dan durasi dari waktu_mulai/waktu_selesai', () {
+    test('total_biaya', () {
       expect(totalBiaya(asli), 20000);
-      expect(durasiDibayar(asli), 2);
     });
 
     test('check_in_at diutamakan dibanding nama cadangan', () {

@@ -38,14 +38,6 @@ int _jamKeAtas(Duration selisih) {
 int hitungDurasiAktual(DateTime checkIn, DateTime checkOut) =>
     _jamKeAtas(checkOut.difference(checkIn));
 
-/// Durasi yang sudah dibayar (waktu_selesai - waktu_mulai).
-int hitungDurasiDibayar(DateTime mulai, DateTime selesai) =>
-    _jamKeAtas(selesai.difference(mulai));
-
-/// Jumlah jam yang melebihi durasi dibayar, minimal 0.
-int melebihiJam(int durasiAktual, int durasiDibayar) =>
-    durasiAktual > durasiDibayar ? durasiAktual - durasiDibayar : 0;
-
 /// Format rupiah, contoh: Rp 15.000.
 String formatRupiah(num nilai) {
   final bulat = nilai.round();

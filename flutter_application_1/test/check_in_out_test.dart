@@ -118,7 +118,7 @@ void main() {
     expect(find.text('Kembali ke status pembayaran'), findsOneWidget);
     expect(find.text('Check In'), findsOneWidget);
     expect(find.text('Slot kamu'), findsOneWidget);
-    expect(find.text('Normal Parking · dibayar untuk 2 jam'), findsOneWidget);
+    expect(find.text('Normal Parking'), findsNWidgets(2));
     expect(find.text('QR Code booking'), findsOneWidget);
     expect(
         find.text('Tunjukkan QR ini jika diminta petugas saat masuk.'),
@@ -200,12 +200,7 @@ void main() {
     );
     expect(find.textContaining('Silakan parkir di slot A1', findRichText: true),
         findsOneWidget);
-    expect(find.text('Batas waktu parkir'), findsOneWidget);
-    expect(find.text('01:30:00'), findsOneWidget);
-    expect(
-        find.textContaining('Berlaku sampai 05-03-2026 09:00 WIB (2 jam sejak check in)',
-            findRichText: true),
-        findsOneWidget);
+    expect(find.text('Batas waktu parkir'), findsNothing);
     expect(find.text('Simpan QR ini, dipakai untuk check-out saat keluar.'),
         findsOneWidget);
     expect(find.text('A1 (Normal Parking)'), findsOneWidget);
@@ -215,33 +210,6 @@ void main() {
         find.text('Saat keluar, lakukan check-out dengan scan barcode booking.'),
         findsOneWidget);
     expect(find.text('Kembali ke beranda'), findsOneWidget);
-  });
-
-  testWidgets('Batas waktu parkir: peringatan hampir habis dan habis',
-      (tester) async {
-    await _pasang(
-      tester,
-      CheckInBerhasilScreen(
-        id: 7,
-        muat: (_) async => _pesanan('check_in'),
-        sekarang: _jam(const Duration(hours: 1, minutes: 55)),
-      ),
-    );
-    expect(find.text('00:05:00'), findsOneWidget);
-    expect(find.text('Waktu hampir habis (kurang dari 10 menit).'),
-        findsOneWidget);
-
-    await _pasang(
-      tester,
-      CheckInBerhasilScreen(
-        id: 7,
-        muat: (_) async => _pesanan('check_in'),
-        sekarang: _jam(const Duration(hours: 3)),
-      ),
-    );
-    expect(find.text('00:00:00'), findsOneWidget);
-    expect(find.text('Waktu parkir sudah habis. Segera lakukan check-out.'),
-        findsOneWidget);
   });
 
   testWidgets('Check-out: QR tanpa kolom ketik, kirim kode otomatis',
@@ -269,7 +237,7 @@ void main() {
     expect(find.text('QR Code check-out'), findsOneWidget);
     expect(find.text('Arahkan QR ini ke pemindai di gerbang keluar.'),
         findsOneWidget);
-    expect(find.text('Batas waktu parkir'), findsOneWidget);
+    expect(find.text('Batas waktu parkir'), findsNothing);
     expect(find.text('Konfirmasi'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Konfirmasi'));
@@ -315,7 +283,7 @@ void main() {
     expect(find.text('Lihat struk'), findsOneWidget);
   });
 
-  testWidgets('Check-out berhasil: ubin, rincian, dan catatan melebihi jam',
+  testWidgets('Check-out berhasil: ubin dan rincian',
       (tester) async {
     await _pasang(
         tester, CheckOutBerhasilScreen(data: _pesanan('selesai', keluarJam: 3)));
@@ -326,20 +294,14 @@ void main() {
     expect(find.text('Total biaya'), findsOneWidget);
     expect(find.text('Total biaya parkir'), findsOneWidget);
     expect(find.text('Sudah dibayar'), findsOneWidget);
-    expect(find.text('Durasi dibayar'), findsOneWidget);
-    expect(find.text('Melebihi durasi yang dibayar 1 jam'), findsOneWidget);
+    expect(find.text('Durasi dibayar'), findsNothing);
+    expect(find.textContaining('Melebihi durasi'), findsNothing);
     expect(
         find.text('Biaya parkir sudah dibayar sebelum check in, jadi tidak ada '
             'pembayaran tambahan saat check-out.'),
         findsOneWidget);
     expect(find.text('Lihat Struk'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
-  });
-
-  testWidgets('Tanpa kelebihan jam tidak ada catatan melebihi', (tester) async {
-    await _pasang(
-        tester, CheckOutBerhasilScreen(data: _pesanan('selesai', keluarJam: 2)));
-    expect(find.textContaining('Melebihi durasi'), findsNothing);
   });
 
   testWidgets('Struk: rincian lengkap tanpa tombol cetak', (tester) async {

@@ -92,7 +92,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
               slot: kodeSlotDari(p),
               judul: namaLokasiDari(p),
               atas: 'Slot kamu',
-              sub: '${tipeSlotDari(p)} · dibayar untuk ${durasiDibayar(p) ?? '-'} jam',
+              sub: tipeSlotDari(p),
             ),
             const SizedBox(height: 20),
             KartuQr(

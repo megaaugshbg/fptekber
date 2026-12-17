@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/komponen_pemesanan.dart';
 import '../widgets/markir_widgets.dart';
 import '../widgets/navbar_penuh.dart';
+import '../widgets/qr_pembayaran.dart';
 import 'konfirmasi_pesanan_screen.dart';
 import 'pembayaran_berhasil_screen.dart';
 
@@ -59,7 +60,9 @@ class PembayaranScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const JudulLayar(
-              'Pembayaran', 'Cek rincian tagihan, lalu bayar sebelum check in.'),
+            'Pembayaran',
+            'Cek rincian tagihan, lalu bayar sebelum check in.',
+          ),
           MuatPemesanan(
             id: (pemesanan['id'] as num).toInt(),
             paksa: true, // status dan waktu pesan harus yang terbaru
@@ -177,10 +180,11 @@ class _FormBayarState extends State<_FormBayar> {
       _keBerhasil();
       return;
     }
-    _keBeranda(status == 'dibatalkan' &&
-            lewatBatasBayar(widget.pemesanan, _sekarang())
-        ? _pesanKedaluwarsa
-        : 'Belum ada pesanan aktif. Silakan pesan slot parkir terlebih dahulu.');
+    _keBeranda(
+      status == 'dibatalkan' && lewatBatasBayar(widget.pemesanan, _sekarang())
+          ? _pesanKedaluwarsa
+          : 'Belum ada pesanan aktif. Silakan pesan slot parkir terlebih dahulu.',
+    );
   }
 
   void _keBerhasil() {
@@ -198,10 +202,9 @@ class _FormBayarState extends State<_FormBayar> {
     kembaliKeKerangka(context, tab);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(pesan),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ..showSnackBar(
+        SnackBar(content: Text(pesan), behavior: SnackBarBehavior.floating),
+      );
   }
 
   Future<void> _bayar() async {
@@ -296,13 +299,16 @@ class _FormBayarState extends State<_FormBayar> {
           ...barisPesanan(p),
           BarisInfo(
             'Status',
-            PilStatus(labelStatusPesanan(p['status'] as String?),
-                latar: AppColors.primerSoft, warna: AppColors.primer),
+            PilStatus(
+              labelStatusPesanan(p['status'] as String?),
+              latar: AppColors.primerSoft,
+              warna: AppColors.primer,
+            ),
           ),
         ]),
         const SizedBox(height: 16),
         _subjudul('Metode pembayaran'),
-        _kartuQris(),
+        _kartuQris(kodePesanan(p), tarif),
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -313,14 +319,17 @@ class _FormBayarState extends State<_FormBayar> {
           child: Row(
             children: [
               Expanded(
-                child: const Text('Total biaya',
-                    style: TextStyle(
-                        fontSize: 14, color: AppColors.slate500)),
+                child: const Text(
+                  'Total biaya',
+                  style: TextStyle(fontSize: 14, color: AppColors.slate500),
+                ),
               ),
               Text(
                 tarif == null ? '-' : formatRupiah(tarif),
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -341,14 +350,17 @@ class _FormBayarState extends State<_FormBayar> {
   }
 
   Widget _subjudul(String teks) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(teks,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-      );
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      teks,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    ),
+  );
 
   Widget _kotakBatas(DateTime batas) {
-    final sisa =
-        _habis ? Duration.zero : sisaBayar(widget.pemesanan, _sekarang())!;
+    final sisa = _habis
+        ? Duration.zero
+        : sisaBayar(widget.pemesanan, _sekarang())!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -369,14 +381,18 @@ class _FormBayarState extends State<_FormBayar> {
                         ? 'Waktu pembayaran habis'
                         : 'Selesaikan pembayaran dalam',
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Bayar sebelum pukul ${jamWib(batas)}, lewat dari itu pesanan dibatalkan otomatis.',
                   style: const TextStyle(
-                      fontSize: 12, color: AppColors.slate500),
+                    fontSize: 12,
+                    color: AppColors.slate500,
+                  ),
                 ),
               ],
             ),
@@ -396,7 +412,7 @@ class _FormBayarState extends State<_FormBayar> {
     );
   }
 
-  Widget _kartuQris() {
+  Widget _kartuQris(String kode, num? total) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -404,36 +420,63 @@ class _FormBayarState extends State<_FormBayar> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.primer),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.radio_button_checked,
-              size: 20, color: AppColors.primer),
-          const SizedBox(width: 16),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.primerSoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.qr_code_2_rounded,
-                size: 24, color: AppColors.primer),
-          ),
-          const SizedBox(width: 16),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('QRIS',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(
-                  'Scan pakai e-wallet atau m-banking yang mendukung QRIS.',
-                  style: TextStyle(fontSize: 12, color: AppColors.slate500),
+          Row(
+            children: [
+              const Icon(
+                Icons.radio_button_checked,
+                size: 20,
+                color: AppColors.primer,
+              ),
+              const SizedBox(width: 16),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.primerSoft,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            ),
+                child: const Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 24,
+                  color: AppColors.primer,
+                ),
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'QRIS',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Scan pakai e-wallet atau m-banking yang mendukung QRIS.',
+                      style: TextStyle(fontSize: 12, color: AppColors.slate500),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 16),
+          if (_habis)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Waktu pembayaran habis. QR tidak berlaku.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: AppColors.merah),
+              ),
+            )
+          else
+            QrPembayaran(kode: kode, total: total),
         ],
       ),
     );

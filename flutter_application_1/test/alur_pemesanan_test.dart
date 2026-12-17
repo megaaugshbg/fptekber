@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:flutter_application_1/screens/pembayaran_berhasil_screen.dart';
 import 'package:flutter_application_1/screens/pembayaran_screen.dart';
@@ -101,6 +102,7 @@ void main() {
       );
       expect(find.text('05:00'), findsOneWidget);
       expect(find.text('Terpesan'), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await _pasang(
@@ -190,6 +192,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Waktu pembayaran habis'), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.textContaining('QR tidak berlaku'), findsOneWidget);
     expect(
         tester
             .widget<ElevatedButton>(
